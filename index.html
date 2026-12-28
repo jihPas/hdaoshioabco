@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>发条与银月之庭 v3.0（3D 哈迪斯俯视角 · 双官方模型预览版）</title>
+  <link rel="icon" type="image/png" href="assets/sandrone_avatar.png" />
+  <link rel="stylesheet" href="css/style.css?v=3.0" />
+</head>
+<body>
+  <div id="app">
+    <!-- 3D WebGL 主画布 -->
+    <canvas id="game-canvas"></canvas>
+    <!-- 清晰 2D 叠加画布（头顶气泡与飘字） -->
+    <canvas id="hud-canvas"></canvas>
+
+    <!-- 顶部 3D 模型加载提示条 -->
+    <div id="model-status-pill" class="model-status-pill">
+      <span class="status-dot"></span>
+      <span id="model-status-text">正在初始化 Three.js 与官方 3D 模型…</span>
+    </div>
+
+    <!-- 移动端竖屏轻提示（仅触屏竖屏显示） -->
+    <div id="portrait-hint" class="portrait-hint">📱 建议横屏游玩，体验更佳</div>
+
+    <!-- 顶部快捷控制 -->
+    <div id="top-controls">
+      <button id="btn-zoom-toggle" class="icon-btn" title="切换赏模近景 / 战斗俯视 (滚轮也可自由缩放)">
+        <span>🔍</span>
+        <span id="zoom-btn-label" class="btn-label">近距赏模</span>
+      </button>
+      <button id="btn-mute" class="icon-btn" title="开关音效与音乐 (M)">
+        <span id="mute-icon">🔊</span>
+        <span class="btn-label">音效</span>
+      </button>
+      <button id="btn-pause" class="icon-btn hidden" title="暂停游戏 (P / Esc)">
+        <span>⏸</span>
+        <span class="btn-label">暂停</span>
+      </button>
+    </div>
+
+    <!-- 局内 HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-panel hud-left">
+        <div class="char-header">
+          <img class="hud-avatar player-avatar" src="assets/sandrone_avatar.png" alt="桑多涅" />
+          <div>
+            <div class="char-name">桑多涅 <span class="elem-pill elem-cryo">3D PMX</span></div>
+            <div class="char-sub">奇械发条耐久</div>
+          </div>
+        </div>
+        <div id="hud-hp" class="hp-row"></div>
+        <div id="hud-dash-box" class="dash-box">
+          <div class="dash-label-row">
+            <span id="hud-dash-title">发条急旋 <kbd>Space</kbd></span>
+            <span id="hud-dash-text">就绪</span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-dash-bar" class="bar-fill dash-fill" style="width: 100%;"></div>
+          </div>
+        </div>
+        <div id="hud-skill-box" class="skill-box" title="收集3个齿轮后按 E 释放【极星辉域】">
+          <div class="dash-label-row">
+            <span>极星辉域 <kbd>E</kbd></span>
+            <span id="hud-skill-text">齿轮 0/3</span>
+          </div>
+          <div id="hud-gear-pips" class="gear-charge-row">
+            <span class="charge-pip"></span>
+            <span class="charge-pip"></span>
+            <span class="charge-pip"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="hud-difficulty" class="diff-pill">简单 · 月下漫步</div>
+        <div id="hud-time" class="timer-display">00:00.0</div>
+        <div class="score-row">
+          <span>得分 <strong id="hud-score">0</strong></span>
+          <span class="divider">|</span>
+          <span>极限闪避 <strong id="hud-graze">0</strong></span>
+        </div>
+        <div id="hud-interference-box" class="interference-box hidden">
+          <div class="interference-header">
+            <span>🌙</span>
+            <span id="hud-interference-label">引力干涉蓄力中</span>
+            <span id="hud-interference-timer">5.0s</span>
+          </div>
+          <div class="bar-track interference-track">
+            <div id="hud-interference-bar" class="bar-fill interference-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-panel hud-right">
+        <div class="char-header right-align">
+          <div>
+            <div class="char-name columbina-text"><span class="elem-pill elem-hydro">睁眼 PMX</span> 哥伦比娅</div>
+            <div id="hud-pursuer-state" class="char-sub">浮空追逐中 ♪</div>
+          </div>
+          <img class="hud-avatar columbina-avatar" src="assets/columbina_avatar.png" alt="哥伦比娅" />
+        </div>
+        <div class="distance-row">
+          <span>追击距离</span>
+          <strong id="hud-distance">-- m</strong>
+        </div>
+        <div id="hud-portal-status" class="portal-status hidden">
+          <span class="portal-dot"></span>
+          <span id="hud-portal-text">月距力传送门：活跃</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 负面状态横幅 -->
+    <div id="hud-debuff-banner" class="debuff-banner hidden">
+      <div class="debuff-icon" id="debuff-icon">⚡</div>
+      <div class="debuff-info">
+        <div class="debuff-title-row">
+          <span id="debuff-title">引力干涉 · 月感电</span>
+          <span id="debuff-remain">5.0s</span>
+        </div>
+        <div id="debuff-desc" class="debuff-desc">移动速度降低 22%！</div>
+        <div class="bar-track debuff-track">
+          <div id="debuff-bar" class="bar-fill" style="width: 100%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 预警条 -->
+    <div id="hud-warning" class="warning-toast hidden"></div>
+
+    <!-- 底部悬浮标题面板（上方完整留出 3D 实时场景展示双官方模型！） -->
+    <div id="screen-title" class="title-dock-screen">
+      <div class="title-dock">
+        <div class="dock-head">
+          <div>
+            <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v3.0 银月之庭 · 双官方 PMX</span></div>
+            <h1 class="game-title">银月之庭 · 3D 追逐战</h1>
+          </div>
+          <div class="duo-chips">
+            <span class="duo-chip"><img src="assets/sandrone_avatar.png" alt="桑多涅" /> 桑多涅（奔跑动画）</span>
+            <span class="vs-text">VS</span>
+            <span class="duo-chip boss"><img src="assets/columbina_avatar.png" alt="哥伦比娅" /> 哥伦比娅（睁眼悬浮）</span>
+          </div>
+        </div>
+
+        <div class="difficulty-grid" id="difficulty-grid">
+          <button type="button" class="diff-card selected" data-diff="easy">
+            <div class="diff-card-top">
+              <span class="diff-name">简单</span>
+              <span class="diff-tag easy-tag">月下漫步</span>
+            </div>
+            <div class="diff-desc">较慢追击，适合细看 3D 模型与走位</div>
+            <div class="diff-record">最佳：<span id="rec-easy">00:00.0</span></div>
+          </button>
+
+          <button type="button" class="diff-card" data-diff="normal">
+            <div class="diff-card-top">
+              <span class="diff-name">普通</span>
+              <span class="diff-tag normal-tag">羽翼渐近</span>
+            </div>
+            <div class="diff-desc">哥伦比娅加速逼近，善用辉域眩晕</div>
+            <div class="diff-record">最佳：<span id="rec-normal">00:00.0</span></div>
+          </button>
+
+          <button type="button" class="diff-card triad-card" data-diff="lunartriad">
+            <div class="diff-card-top">
+              <span class="diff-name">三月重临</span>
+              <span class="diff-tag triad-tag">空月劫罚</span>
+            </div>
+            <div class="diff-desc">3D 月距传送门 + 月感电 / 月结晶陷阱 / 月绽放</div>
+            <div class="diff-record">最佳：<span id="rec-lunartriad">00:00.0</span></div>
+          </button>
+        </div>
+
+        <div class="start-actions">
+          <label class="hardcore-toggle">
+            <input type="checkbox" id="chk-hardcore" />
+            <span>硬核一击即败</span>
+          </label>
+          <div class="controls-inline">
+            <kbd>WASD</kbd>/拖拽 移动 · <kbd>Space</kbd> 冲刺 · <kbd>E</kbd> 极星辉域 · <strong>滚轮缩放视角</strong>
+          </div>
+          <button type="button" id="btn-start" class="primary-btn">✦ 开始 3D 追逐</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 移动端触控层（PC 自动隐藏，仅触屏设备且对局进行中显示） -->
+    <div id="mobile-controls" class="mobile-controls hidden" aria-label="移动端触控操作">
+      <!-- 左下角：浮动虚拟摇杆（360° 移动，多点触控独立 ID） -->
+      <div id="touch-joystick-zone" class="joystick-zone">
+        <div id="joy-base" class="joy-base">
+          <div id="joy-knob" class="joy-knob"></div>
+        </div>
+      </div>
+
+      <!-- 右下角：主按键（冲刺/解算射击）与左上方小圆技能键（极星辉域） -->
+      <div class="mobile-actions">
+        <button type="button" id="btn-touch-skill" class="touch-btn touch-skill-btn" aria-label="极星辉域">
+          <span class="touch-icon" id="touch-skill-icon">⚙</span>
+          <span class="touch-label" id="touch-skill-text">0/3</span>
+        </button>
+        <button type="button" id="btn-touch-dash" class="touch-btn touch-dash-btn" aria-label="冲刺">
+          <span class="touch-icon" id="touch-dash-icon">⚡</span>
+          <span class="touch-label" id="touch-dash-text">冲刺</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 暂停界面 -->
+    <div id="screen-pause" class="overlay-screen hidden">
+      <div class="modal-card small-card">
+        <div class="title-eyebrow">GAME PAUSED</div>
+        <h2 class="modal-heading">对局已暂停</h2>
+        <div class="btn-stack">
+          <button type="button" id="btn-resume" class="primary-btn">继续游戏 (P)</button>
+          <button type="button" id="btn-restart-pause" class="secondary-btn">重新开始</button>
+          <button type="button" id="btn-home-pause" class="ghost-btn">返回预览界面</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 结算界面 -->
+    <div id="screen-gameover" class="overlay-screen hidden">
+      <div class="modal-card gameover-card">
+        <div class="gameover-avatars">
+          <img class="go-chibi" src="assets/sandrone_avatar.png" alt="桑多涅" />
+          <img class="go-chibi columbina" src="assets/columbina_avatar.png" alt="哥伦比娅" />
+        </div>
+        <div class="title-eyebrow">CAUGHT BY THE DAMSELETTE</div>
+        <h2 class="modal-heading">被哥伦比娅追上了！</h2>
+        <p class="go-quote">“抓到你了哦……现在可以一起听月亮唱歌了吧？♪”</p>
+        <div id="go-rank-badge" class="rank-badge">称号：工坊逃逸学徒</div>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <div class="stat-label">难度</div>
+            <div id="go-diff" class="stat-value">普通</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">存活时间 <span id="go-new-record" class="new-rec hidden">新纪录!</span></div>
+            <div id="go-time" class="stat-value highlight-gold">00:00.0</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">总得分</div>
+            <div id="go-score" class="stat-value">0</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">极限闪避</div>
+            <div id="go-graze" class="stat-value">0 次</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="btn-retry" class="primary-btn">再来一局 (R)</button>
+          <button type="button" id="btn-home" class="secondary-btn">返回预览界面</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 离线 Three.js r147 + MMDLoader + MMDToonShader + OutlineEffect -->
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/vendor/mmdparser.min.js"></script>
+  <script src="js/vendor/MMDToonShader.js"></script>
+  <script src="js/vendor/MMDLoader.js"></script>
+  <script src="js/vendor/OutlineEffect.js"></script>
+  <!-- 游戏核心脚本 -->
+  <script src="js/audio.js?v=3.0"></script>
+  <script src="js/renderer3d.js?v=3.0"></script>
+  <script src="js/game.js?v=3.0"></script>
+</body>
+</html>

@@ -1,0 +1,1246 @@
+/**
+ * 《发条与空月之歌 v2.0》双官方 3D PMX 模型试玩版核心逻辑
+ * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在哈迪斯 3D 俯视角神殿中的体验。
+ * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
+ * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
+ */
+(function () {
+  'use strict';
+
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const rad = typeof r === 'number' ? r : (Array.isArray(r) ? r[0] : 0);
+      this.moveTo(x + rad, y);
+      this.lineTo(x + w - rad, y);
+      this.quadraticCurveTo(x + w, y, x + w, y + rad);
+      this.lineTo(x + w, y + h - rad);
+      this.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+      this.lineTo(x + rad, y + h);
+      this.quadraticCurveTo(x, y + h, x, y + h - rad);
+      this.lineTo(x, y + rad);
+      this.quadraticCurveTo(x, y, x + rad, y);
+      this.closePath();
+      return this;
+    };
+  }
+
+  const STORAGE_KEY = 'oc_sandrone_escape_records_v2_3d';
+  const PIXELS_PER_METER = 30;
+  const CRYSTAL_TRAP_COUNT = 3;
+  const CRYSTAL_TRAP_RADIUS = 2.5 * PIXELS_PER_METER; // 75px = 2.5 3D units
+  const CRYSTAL_TRAP_DURATION = 10.0;
+  const CRYSTAL_SLOW_DURATION = 3.0;
+  const CRYSTAL_SLOW_MULT = 0.70;
+
+  const DIFFICULTIES = {
+    easy: {
+      id: 'easy', name: '简单', fullName: '简单 · 月下漫步',
+      playerSpeed: 295, pursuerBaseSpeed: 160, pursuerMaxSpeed: 196,
+      speedRampPerSec: 0.4, leadPrediction: 0.0,
+      enablePortals: false, enableInterference: false
+    },
+    normal: {
+      id: 'normal', name: '普通', fullName: '普通 · 羽翼渐近',
+      playerSpeed: 295, pursuerBaseSpeed: 250, pursuerMaxSpeed: 288,
+      speedRampPerSec: 0.48, leadPrediction: 0.24,
+      enablePortals: false, enableInterference: false
+    },
+    lunartriad: {
+      id: 'lunartriad', name: '三月重临', fullName: '三月重临 · 空月劫罚',
+      playerSpeed: 302, pursuerBaseSpeed: 252, pursuerMaxSpeed: 292,
+      speedRampPerSec: 0.5, leadPrediction: 0.3,
+      enablePortals: true, enableInterference: true,
+      firstInterferenceDelay: 5.0, interferenceInterval: 10.2,
+      ambushPortalInterval: 8.6, pairPortalRefresh: 15.0
+    }
+  };
+
+  const DEBUFF_META = {
+    electro: {
+      type: 'electro', icon: '⚡', title: '引力干涉 · 月感电',
+      desc: '奇械过载麻痹：移动速度降低 22%！',
+      themeClass: 'theme-electro',
+      barGradient: 'linear-gradient(90deg, #a855f7, #e879f9)',
+      waveColor: '#c084fc', sfx: 'electro', duration: 5.8
+    },
+    crystal: {
+      type: 'crystal', icon: '💎', title: '引力干涉 · 月结晶',
+      desc: '场上生成 3 个半径 2.5m 晶体陷阱（10s），踩入减速 30%（3s）！',
+      themeClass: 'theme-crystal',
+      barGradient: 'linear-gradient(90deg, #f59e0b, #fde047)',
+      waveColor: '#fbbf24', sfx: 'crystal', duration: 10.0
+    },
+    bloom: {
+      type: 'bloom', icon: '🌸', title: '引力干涉 · 月绽放',
+      desc: '草露缠绕：8秒内冲刺冷却恢复速度减少 25%！',
+      themeClass: 'theme-bloom',
+      barGradient: 'linear-gradient(90deg, #10b981, #f472b6)',
+      waveColor: '#34d399', sfx: 'bloom', duration: 8.0
+    }
+  };
+
+  class EscapeGame3D {
+    constructor() {
+      this.canvas = document.getElementById('game-canvas');
+      this.renderer = new window.GameRenderer(this.canvas);
+      this.sound = window.SoundEngine;
+
+      this.mode = 'title';
+      this.selectedDifficulty = 'easy';
+      this.hardcore = false;
+      this.closeShowcase = false;
+      this.records = this.loadRecords();
+
+      this.keys = new Set();
+      this.pointer = { active: false, worldX: 720, worldY: 432 };
+
+      // 移动端触屏设备自动检测与多点触控摇杆状态
+      this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+      if (this.isTouchDevice && document.body && document.body.classList) {
+        document.body.classList.add('is-touch-device');
+      }
+      this.joystick = {
+        active: false,
+        touchId: null,
+        originX: 0,
+        originY: 0,
+        jx: 0,
+        jy: 0,
+        maxRadius: 46
+      };
+      this.obstacles = [
+        { x: 396, y: 282, r: 46, spin: 0.35 },
+        { x: 1044, y: 282, r: 46, spin: -0.35 },
+        { x: 720, y: 606, r: 48, spin: 0.28 }
+      ];
+
+      this.cacheDOM();
+      this.renderer.onLoadStatus = (info) => {
+        if (!this.dom.statusPill) return;
+        this.dom.statusText.textContent = info.text;
+        this.dom.statusPill.classList.toggle('ready', info.done && info.pmx);
+        this.dom.statusPill.classList.toggle('fallback', info.done && !info.pmx);
+      };
+
+      this.initPreviewState();
+      this.bindEvents();
+      this.refreshRecordsUI();
+
+      this.lastFrameTime = performance.now();
+      requestAnimationFrame((now) => this.loop(now));
+    }
+
+    cacheDOM() {
+      this.dom = {
+        statusPill: document.getElementById('model-status-pill'),
+        statusText: document.getElementById('model-status-text'),
+        btnZoomToggle: document.getElementById('btn-zoom-toggle'),
+        zoomBtnLabel: document.getElementById('zoom-btn-label'),
+        btnMute: document.getElementById('btn-mute'),
+        muteIcon: document.getElementById('mute-icon'),
+        btnPause: document.getElementById('btn-pause'),
+        hud: document.getElementById('hud'),
+        hudHp: document.getElementById('hud-hp'),
+        hudDashBox: document.getElementById('hud-dash-box'),
+        hudDashTitle: document.getElementById('hud-dash-title'),
+        hudDashText: document.getElementById('hud-dash-text'),
+        hudDashBar: document.getElementById('hud-dash-bar'),
+        hudSkillBox: document.getElementById('hud-skill-box'),
+        hudSkillText: document.getElementById('hud-skill-text'),
+        hudGearPips: document.getElementById('hud-gear-pips'),
+        hudDifficulty: document.getElementById('hud-difficulty'),
+        hudTime: document.getElementById('hud-time'),
+        hudScore: document.getElementById('hud-score'),
+        hudGraze: document.getElementById('hud-graze'),
+        hudInterferenceBox: document.getElementById('hud-interference-box'),
+        hudInterferenceLabel: document.getElementById('hud-interference-label'),
+        hudInterferenceTimer: document.getElementById('hud-interference-timer'),
+        hudInterferenceBar: document.getElementById('hud-interference-bar'),
+        hudPursuerState: document.getElementById('hud-pursuer-state'),
+        hudDistance: document.getElementById('hud-distance'),
+        hudPortalStatus: document.getElementById('hud-portal-status'),
+        hudPortalText: document.getElementById('hud-portal-text'),
+        debuffBanner: document.getElementById('hud-debuff-banner'),
+        debuffIcon: document.getElementById('debuff-icon'),
+        debuffTitle: document.getElementById('debuff-title'),
+        debuffRemain: document.getElementById('debuff-remain'),
+        debuffDesc: document.getElementById('debuff-desc'),
+        debuffBar: document.getElementById('debuff-bar'),
+        warningToast: document.getElementById('hud-warning'),
+        screenTitle: document.getElementById('screen-title'),
+        screenPause: document.getElementById('screen-pause'),
+        screenGameOver: document.getElementById('screen-gameover'),
+        diffCards: Array.from(document.querySelectorAll('.diff-card')),
+        chkHardcore: document.getElementById('chk-hardcore'),
+        btnStart: document.getElementById('btn-start'),
+        btnResume: document.getElementById('btn-resume'),
+        btnRestartPause: document.getElementById('btn-restart-pause'),
+        btnHomePause: document.getElementById('btn-home-pause'),
+        btnRetry: document.getElementById('btn-retry'),
+        btnHome: document.getElementById('btn-home'),
+        recEasy: document.getElementById('rec-easy'),
+        recNormal: document.getElementById('rec-normal'),
+        recTriad: document.getElementById('rec-lunartriad'),
+        goRank: document.getElementById('go-rank-badge'),
+        goDiff: document.getElementById('go-diff'),
+        goTime: document.getElementById('go-time'),
+        goNewRecord: document.getElementById('go-new-record'),
+        goScore: document.getElementById('go-score'),
+        goGraze: document.getElementById('go-graze'),
+        mobileControls: document.getElementById('mobile-controls'),
+        joyZone: document.getElementById('touch-joystick-zone'),
+        joyBase: document.getElementById('joy-base'),
+        joyKnob: document.getElementById('joy-knob'),
+        btnTouchDash: document.getElementById('btn-touch-dash'),
+        touchDashIcon: document.getElementById('touch-dash-icon'),
+        touchDashText: document.getElementById('touch-dash-text'),
+        btnTouchSkill: document.getElementById('btn-touch-skill'),
+        touchSkillIcon: document.getElementById('touch-skill-icon'),
+        touchSkillText: document.getElementById('touch-skill-text')
+      };
+    }
+
+    bindEvents() {
+      this.dom.diffCards.forEach((card) => {
+        card.addEventListener('click', () => {
+          this.sound.playSFX('click');
+          this.selectDifficulty(card.dataset.diff);
+        });
+      });
+
+      this.dom.btnZoomToggle.addEventListener('click', () => {
+        this.closeShowcase = !this.closeShowcase;
+        this.renderer.targetZoom = this.closeShowcase ? 0.5 : 1.0;
+        this.dom.zoomBtnLabel.textContent = this.closeShowcase ? '恢复俯视' : '近距赏模';
+      });
+
+      this.dom.btnStart.addEventListener('click', () => {
+        this.sound.playSFX('click');
+        this.hardcore = this.dom.chkHardcore.checked;
+        this.closeShowcase = false;
+        this.renderer.targetZoom = 1.0;
+        this.dom.zoomBtnLabel.textContent = '近距赏模';
+        this.startGame(this.selectedDifficulty);
+      });
+
+      this.dom.btnMute.addEventListener('click', () => {
+        const muted = this.sound.toggleMute();
+        this.dom.muteIcon.textContent = muted ? '🔇' : '🔊';
+      });
+
+      this.dom.btnPause.addEventListener('click', () => this.togglePause());
+      this.dom.btnResume.addEventListener('click', () => this.togglePause());
+      this.dom.btnRestartPause.addEventListener('click', () => {
+        this.sound.playSFX('click');
+        this.startGame(this.selectedDifficulty);
+      });
+      this.dom.btnHomePause.addEventListener('click', () => this.returnToTitle());
+      this.dom.btnRetry.addEventListener('click', () => {
+        this.sound.playSFX('click');
+        this.startGame(this.selectedDifficulty);
+      });
+      this.dom.btnHome.addEventListener('click', () => this.returnToTitle());
+      this.dom.hudSkillBox.addEventListener('click', () => {
+        if (this.mode === 'playing') this.triggerMainSkill();
+      });
+
+      window.addEventListener('keydown', (e) => this.handleKeyDown(e));
+      window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+      window.addEventListener('blur', () => { this.keys.clear(); this.pointer.active = false; this.resetJoystick(); });
+
+      this.canvas.addEventListener('pointerdown', (e) => {
+        if (this.mode !== 'playing') return;
+        // 触屏设备使用虚拟摇杆移动，忽略画布 touch 拖拽以免输入冲突
+        if (this.isTouchDevice && e.pointerType === 'touch') return;
+        if (e.button === 2) { e.preventDefault(); this.triggerDash(); return; }
+        this.pointer.active = true;
+        const pos = this.renderer.screenToWorld(e.clientX, e.clientY);
+        this.pointer.worldX = pos.x; this.pointer.worldY = pos.y;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!this.pointer.active) return;
+        const pos = this.renderer.screenToWorld(e.clientX, e.clientY);
+        this.pointer.worldX = pos.x; this.pointer.worldY = pos.y;
+      });
+      window.addEventListener('pointerup', () => { this.pointer.active = false; });
+      this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      this.bindMobileTouchControls();
+    }
+
+    bindMobileTouchControls() {
+      const zone = this.dom.joyZone;
+      const base = this.dom.joyBase;
+      const knob = this.dom.joyKnob;
+
+      if (zone && base && knob) {
+        zone.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          if (this.mode !== 'playing' || this.joystick.touchId !== null) return;
+          const touch = e.changedTouches[0];
+          if (!touch) return;
+          const rect = zone.getBoundingClientRect();
+          const ox = touch.clientX;
+          const oy = touch.clientY;
+          this.joystick.active = true;
+          this.joystick.touchId = touch.identifier;
+          this.joystick.originX = ox;
+          this.joystick.originY = oy;
+          this.joystick.jx = 0;
+          this.joystick.jy = 0;
+          // 浮动摇杆：将底盘平滑定位到落指处（限制在摇杆区内）
+          const relX = Math.max(56, Math.min(rect.width - 56, ox - rect.left));
+          const relY = Math.max(56, Math.min(rect.height - 56, oy - rect.top));
+          base.style.left = `${relX - 56}px`;
+          base.style.top = `${relY - 56}px`;
+          base.style.bottom = 'auto';
+          base.classList.add('active');
+          knob.style.transform = 'translate(0px, 0px)';
+        }, { passive: false });
+
+        zone.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          if (this.joystick.touchId === null) return;
+          let matched = null;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === this.joystick.touchId) {
+              matched = e.changedTouches[i];
+              break;
+            }
+          }
+          if (!matched) return;
+          const dx = matched.clientX - this.joystick.originX;
+          const dy = matched.clientY - this.joystick.originY;
+          const dist = Math.hypot(dx, dy);
+          const maxR = this.joystick.maxRadius;
+          const clamped = Math.min(dist, maxR);
+          const nx = dist > 0.01 ? dx / dist : 0;
+          const ny = dist > 0.01 ? dy / dist : 0;
+          knob.style.transform = `translate(${nx * clamped}px, ${ny * clamped}px)`;
+          // 轻微死区防手抖
+          if (dist < 6) {
+            this.joystick.jx = 0;
+            this.joystick.jy = 0;
+          } else {
+            const scale = clamped / maxR;
+            this.joystick.jx = nx * scale;
+            this.joystick.jy = ny * scale;
+          }
+        }, { passive: false });
+
+        const onJoyEnd = (e) => {
+          if (this.joystick.touchId === null) return;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === this.joystick.touchId) {
+              e.preventDefault();
+              this.resetJoystick();
+              break;
+            }
+          }
+        };
+        zone.addEventListener('touchend', onJoyEnd, { passive: false });
+        zone.addEventListener('touchcancel', onJoyEnd, { passive: false });
+      }
+
+      if (this.dom.btnTouchDash) {
+        this.dom.btnTouchDash.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.dom.btnTouchDash.classList.add('pressed');
+          if (this.mode === 'playing') this.triggerDash();
+        }, { passive: false });
+        const endDash = () => this.dom.btnTouchDash.classList.remove('pressed');
+        this.dom.btnTouchDash.addEventListener('touchend', endDash);
+        this.dom.btnTouchDash.addEventListener('touchcancel', endDash);
+      }
+
+      if (this.dom.btnTouchSkill) {
+        this.dom.btnTouchSkill.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.dom.btnTouchSkill.classList.add('pressed');
+          if (this.mode === 'playing') this.triggerMainSkill();
+        }, { passive: false });
+        const endSkill = () => this.dom.btnTouchSkill.classList.remove('pressed');
+        this.dom.btnTouchSkill.addEventListener('touchend', endSkill);
+        this.dom.btnTouchSkill.addEventListener('touchcancel', endSkill);
+      }
+    }
+
+    resetJoystick() {
+      this.joystick.active = false;
+      this.joystick.touchId = null;
+      this.joystick.jx = 0;
+      this.joystick.jy = 0;
+      if (this.dom.joyBase) {
+        this.dom.joyBase.classList.remove('active');
+        this.dom.joyBase.style.left = '26px';
+        this.dom.joyBase.style.top = 'auto';
+        this.dom.joyBase.style.bottom = '26px';
+      }
+      if (this.dom.joyKnob) {
+        this.dom.joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+    }
+
+    syncMobileControlsVisibility() {
+      if (!this.dom.mobileControls) return;
+      const show = this.mode === 'playing';
+      this.dom.mobileControls.classList.toggle('hidden', !show);
+      if (!show) this.resetJoystick();
+    }
+
+    handleKeyDown(e) {
+      const code = e.code;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+        if (this.mode === 'playing') e.preventDefault();
+      }
+      this.keys.add(code);
+      if (code === 'KeyM') {
+        this.dom.muteIcon.textContent = this.sound.toggleMute() ? '🔇' : '🔊';
+      } else if (code === 'KeyP' || code === 'Escape') {
+        if (this.mode === 'playing' || this.mode === 'paused') this.togglePause();
+      } else if (code === 'KeyE') {
+        if (this.mode === 'playing') this.triggerMainSkill();
+      } else if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
+        if (this.mode === 'playing') this.triggerDash();
+      } else if (code === 'KeyR' && this.mode === 'gameover') {
+        this.startGame(this.selectedDifficulty);
+      }
+    }
+
+    selectDifficulty(diffId) {
+      if (!DIFFICULTIES[diffId]) return;
+      this.selectedDifficulty = diffId;
+      this.dom.diffCards.forEach((c) => c.classList.toggle('selected', c.dataset.diff === diffId));
+    }
+
+    loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { easy: { bestTime: 0 }, normal: { bestTime: 0 }, lunartriad: { bestTime: 0 } };
+    }
+
+    saveRecords() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.records)); } catch (e) {}
+    }
+
+    refreshRecordsUI() {
+      this.dom.recEasy.textContent = this.formatTime(this.records.easy?.bestTime || 0);
+      this.dom.recNormal.textContent = this.formatTime(this.records.normal?.bestTime || 0);
+      this.dom.recTriad.textContent = this.formatTime(this.records.lunartriad?.bestTime || 0);
+    }
+
+    initPreviewState() {
+      this.state = {
+        difficulty: this.selectedDifficulty,
+        obstacles: this.obstacles,
+        timeElapsed: 0,
+        score: 0,
+        grazeCount: 0,
+        screenShake: 0,
+        player: {
+          x: 615, y: 440, vx: 0, vy: 0, radius: 18, walkPhase: 0,
+          facingX: 1, facingY: 0,
+          hp: 3, maxHp: 3, invulnTimer: 0, dashCooldown: 0, dashMaxCooldown: 2.2,
+          dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
+          speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false
+        },
+        columbina: {
+          x: 825, y: 410, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
+        },
+        polarDomain: null,
+        crystalTraps: [],
+        beams: [],
+        portalPair: null,
+        ambushPortal: null,
+        activeDebuff: null,
+        pickups: [{ kind: 'gear', x: 520, y: 310, phase: 0.4 }, { kind: 'gear', x: 920, y: 540, phase: 2.1 }],
+        particles: [],
+        afterimages: [],
+        interferenceWaves: [],
+        floatingTexts: [],
+        dialogBubbles: [],
+        pointerGuide: { active: false, x: 0, y: 0 }
+      };
+    }
+
+    startGame(diffId) {
+      this.selectDifficulty(diffId);
+      const cfg = DIFFICULTIES[diffId];
+      this.mode = 'playing';
+      const maxHp = this.hardcore ? 1 : 3;
+
+      this.state = {
+        difficulty: diffId,
+        cfg,
+        obstacles: this.obstacles,
+        timeElapsed: 0,
+        score: 0,
+        scoreAccumulator: 0,
+        grazeCount: 0,
+        grazeCooldown: 0,
+        screenShake: 0,
+        player: {
+          x: 340, y: 432, vx: 0, vy: 0, radius: 18, walkPhase: 0,
+          facingX: 1, facingY: 0,
+          hp: maxHp, maxHp, invulnTimer: 0.8, dashCooldown: 0, dashMaxCooldown: 2.2,
+          dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
+          speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false
+        },
+        columbina: {
+          x: 1100, y: 432, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
+        },
+        polarDomain: null,
+        crystalTraps: [],
+        beams: [],
+        portalPair: null,
+        pairPortalTimer: 1.4,
+        ambushPortal: null,
+        ambushTimer: cfg.enablePortals ? 6.4 : 9999,
+        activeDebuff: null,
+        debuffBag: [],
+        lastDebuffType: null,
+        nextInterferenceType: null,
+        interferenceInterval: cfg.firstInterferenceDelay || 5.0,
+        interferenceTimer: 0,
+        interferenceWarned: false,
+        pickupSpawnTimer: 1.2,
+        warningToastTimer: 0,
+        pickups: [],
+        particles: [],
+        afterimages: [],
+        interferenceWaves: [],
+        floatingTexts: [],
+        dialogBubbles: [],
+        pointerGuide: { active: false, x: 0, y: 0 }
+      };
+
+      if (cfg.enableInterference) this.prepareNextInterference(true);
+      if (cfg.enablePortals) this.spawnPortalPair();
+      this.spawnPickup('gear');
+      this.spawnPickup('gear');
+      this.pushBubble('player', '发条已上满——别想轻易追上我！', 2.4);
+
+      this.renderHpHUD();
+      this.dom.screenTitle.classList.add('hidden');
+      this.dom.screenPause.classList.add('hidden');
+      this.dom.screenGameOver.classList.add('hidden');
+      this.dom.hud.classList.remove('hidden');
+      this.dom.btnPause.classList.remove('hidden');
+      this.dom.debuffBanner.classList.add('hidden');
+      this.dom.warningToast.classList.add('hidden');
+      this.dom.hudDifficulty.textContent = cfg.fullName;
+      this.dom.hudDifficulty.classList.toggle('triad', diffId === 'lunartriad');
+      this.dom.hudInterferenceBox.classList.toggle('hidden', !cfg.enableInterference);
+      this.dom.hudPortalStatus.classList.toggle('hidden', !cfg.enablePortals);
+      this.syncMobileControlsVisibility();
+
+      this.sound.unlock();
+      this.sound.startBGM(diffId);
+    }
+
+    togglePause() {
+      if (this.mode === 'playing') {
+        this.mode = 'paused';
+        this.dom.screenPause.classList.remove('hidden');
+      } else if (this.mode === 'paused') {
+        this.mode = 'playing';
+        this.dom.screenPause.classList.add('hidden');
+        this.lastFrameTime = performance.now();
+      }
+      this.syncMobileControlsVisibility();
+    }
+
+    returnToTitle() {
+      this.mode = 'title';
+      this.sound.stopBGM();
+      this.initPreviewState();
+      this.dom.hud.classList.add('hidden');
+      this.dom.btnPause.classList.add('hidden');
+      this.dom.debuffBanner.classList.add('hidden');
+      this.dom.warningToast.classList.add('hidden');
+      this.dom.screenPause.classList.add('hidden');
+      this.dom.screenGameOver.classList.add('hidden');
+      this.dom.screenTitle.classList.remove('hidden');
+      this.syncMobileControlsVisibility();
+      this.refreshRecordsUI();
+    }
+
+    loop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+      this.lastFrameTime = now;
+      if (this.mode === 'playing') this.updatePlaying(dt);
+      this.renderer.render(this.state, this.mode, dt);
+      requestAnimationFrame((t) => this.loop(t));
+    }
+
+    updatePlaying(dt) {
+      const st = this.state;
+      st.timeElapsed += dt;
+      st.scoreAccumulator += dt * (st.difficulty === 'lunartriad' ? 28 : st.difficulty === 'normal' ? 18 : 12);
+      if (st.scoreAccumulator >= 1) {
+        const pts = Math.floor(st.scoreAccumulator);
+        st.score += pts;
+        st.scoreAccumulator -= pts;
+      }
+      if (st.screenShake > 0) st.screenShake = Math.max(0, st.screenShake - dt * 2.8);
+      if (st.grazeCooldown > 0) st.grazeCooldown -= dt;
+      if (st.warningToastTimer > 0) {
+        st.warningToastTimer -= dt;
+        if (st.warningToastTimer <= 0) this.dom.warningToast.classList.add('hidden');
+      }
+
+      this.updateActiveDebuff(dt);
+      this.updateCrystalTraps(dt);
+      this.updatePolarDomain(dt);
+      if (st.cfg.enableInterference) this.updateGravitationalInterference(dt);
+      this.updatePlayer(dt);
+      if (st.cfg.enablePortals) this.updatePortals(dt);
+      this.updateColumbina(dt);
+      this.updatePickups(dt);
+      this.checkPursuitCollision();
+      this.updateEffects(dt);
+      this.updateHUD();
+    }
+
+    triggerMainSkill() {
+      const st = this.state;
+      const p = st.player;
+      if (p.gearCharges < 3) return;
+      p.gearCharges = 0;
+      st.polarDomain = {
+        x: p.x, y: p.y, radius: 15 * PIXELS_PER_METER,
+        duration: 10.0, remaining: 10.0
+      };
+      p.inPolarDomain = true;
+      p.dashCooldown = 0;
+      st.screenShake = Math.max(st.screenShake, 0.28);
+      this.sound.playSFX('domain_cast');
+      this.spawnBurst(p.x, p.y, '#7dd3fc', 26, 220);
+      st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: 15 * PIXELS_PER_METER + 40, speed: 680, color: '#38bdf8' });
+      st.floatingTexts.push({ x: p.x, y: p.y - 30, text: '✦ 15m 极星辉域展开!', color: '#bae6fd', size: 15, life: 1.35, maxLife: 1.35 });
+    }
+
+    updatePolarDomain(dt) {
+      const st = this.state;
+      const p = st.player;
+      if (st.polarDomain) {
+        st.polarDomain.remaining -= dt;
+        if (st.polarDomain.remaining <= 0) { st.polarDomain = null; p.inPolarDomain = false; return; }
+        p.inPolarDomain = Math.hypot(p.x - st.polarDomain.x, p.y - st.polarDomain.y) <= st.polarDomain.radius;
+      } else {
+        p.inPolarDomain = false;
+      }
+    }
+
+    triggerDash() {
+      const st = this.state;
+      const p = st.player;
+      if (!p) return;
+      // 0.08s 输入缓冲：冷却即将结束时按 Space 也会丝滑触发冲刺/解算射击
+      p.dashBufferTimer = 0.08;
+      this.tryConsumeDashBuffer();
+    }
+
+    tryConsumeDashBuffer() {
+      const st = this.state;
+      const p = st.player;
+      const c = st.columbina;
+      if (!p || p.dashBufferTimer <= 0 || p.dashCooldown > 0 || p.dashActive) return false;
+      p.dashBufferTimer = 0;
+
+      if (st.polarDomain && p.inPolarDomain) {
+        // 辉域内替换为【解算射击】眩晕哥伦比娅 2s
+        p.dashCooldown = p.dashMaxCooldown;
+        p.invulnTimer = Math.max(p.invulnTimer, 0.22);
+        st.beams.push({ fromX: p.x, fromY: p.y, toX: c.x, toY: c.y, life: 0.42, maxLife: 0.42 });
+        c.stunTimer = 2.0;
+        c.vx = 0; c.vy = 0;
+        c.channeling = false;
+        st.ambushPortal = null;
+        st.score += 150;
+        st.screenShake = Math.max(st.screenShake, 0.4);
+        this.sound.playSFX('laser_shoot');
+        this.sound.playSFX('stun_hit');
+        this.spawnBurst(c.x, c.y, '#a855f7', 18, 175);
+        st.floatingTexts.push({ x: c.x, y: c.y - 30, text: '✦ 解算射击! 眩晕 2.0s +150', color: '#bae6fd', size: 14, life: 1.2, maxLife: 1.2 });
+        return true;
+      }
+
+      // 移植 test.html 爽快冲刺：优先按当前键盘/摇杆方向爆发，其次速度方向，最后面朝方向
+      let dirX = 0, dirY = 0;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dirY -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dirY += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dirX -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) dirX += 1;
+      if (dirX === 0 && dirY === 0 && this.joystick.active) {
+        dirX = this.joystick.jx;
+        dirY = this.joystick.jy;
+      }
+      const kLen = Math.hypot(dirX, dirY);
+      if (kLen > 0.01) {
+        dirX /= kLen;
+        dirY /= kLen;
+      } else {
+        const vLen = Math.hypot(p.vx, p.vy);
+        if (vLen > 8) {
+          dirX = p.vx / vLen;
+          dirY = p.vy / vLen;
+        } else {
+          dirX = p.facingX || 1;
+          dirY = p.facingY || 0;
+        }
+      }
+      p.dashActive = true;
+      p.dashTimer = 0.19;
+      p.dashCooldown = p.dashMaxCooldown;
+      p.dashGhostTimer = 0;
+      p.dashDirX = dirX; p.dashDirY = dirY;
+      p.invulnTimer = Math.max(p.invulnTimer, 0.24);
+      this.sound.playSFX('dash');
+      this.spawnBurst(p.x, p.y, '#7dd3fc', 14, 165);
+      return true;
+    }
+
+    updatePlayer(dt) {
+      const st = this.state;
+      const p = st.player;
+      if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      const dashRate = (st.activeDebuff && st.activeDebuff.type === 'bloom') ? 0.75 : 1.0;
+      if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt * dashRate);
+      if (p.dashBufferTimer > 0) {
+        p.dashBufferTimer = Math.max(0, p.dashBufferTimer - dt);
+        this.tryConsumeDashBuffer();
+      }
+      if (p.speedBoostTimer > 0) p.speedBoostTimer = Math.max(0, p.speedBoostTimer - dt);
+      if (p.crystalSlowTimer > 0) p.crystalSlowTimer = Math.max(0, p.crystalSlowTimer - dt);
+
+      let ix = 0, iy = 0;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iy -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iy += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
+
+      if (ix === 0 && iy === 0 && this.joystick.active && (Math.abs(this.joystick.jx) > 0.01 || Math.abs(this.joystick.jy) > 0.01)) {
+        ix = this.joystick.jx;
+        iy = this.joystick.jy;
+        st.pointerGuide.active = false;
+      } else if (ix === 0 && iy === 0 && this.pointer.active) {
+        const dx = this.pointer.worldX - p.x, dy = this.pointer.worldY - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 10) { ix = dx / dist; iy = dy / dist; }
+        st.pointerGuide.active = true; st.pointerGuide.x = this.pointer.worldX; st.pointerGuide.y = this.pointer.worldY;
+      } else {
+        st.pointerGuide.active = false;
+      }
+
+      const len = Math.hypot(ix, iy);
+      if (len > 0) { ix /= len; iy /= len; }
+
+      let speed = st.cfg.playerSpeed;
+      if (st.activeDebuff && st.activeDebuff.type === 'electro') speed *= 0.78;
+      if (p.crystalSlowTimer > 0) speed *= CRYSTAL_SLOW_MULT;
+      if (p.speedBoostTimer > 0) speed *= 1.18;
+
+      if (p.dashActive) {
+        p.dashTimer -= dt;
+        const dashSpeed = st.cfg.playerSpeed * 2.46; // 匹配 test.html 27.5 / 11.2 爆发比
+        p.vx = p.dashDirX * dashSpeed;
+        p.vy = p.dashDirY * dashSpeed;
+        p.dashGhostTimer = (p.dashGhostTimer || 0) - dt;
+        if (p.dashGhostTimer <= 0) {
+          p.dashGhostTimer = 0.036;
+          st.afterimages.push({ x: p.x, y: p.y, alpha: 1.0 });
+        }
+        if (p.dashTimer <= 0) p.dashActive = false;
+      } else {
+        // 《哈迪斯》式高响应微惯性：起步/转向 ~0.06s-0.08s 达极速，松手 ~0.05s 干脆刹停
+        const targetVx = ix * speed;
+        const targetVy = iy * speed;
+        const responseK = len > 0 ? 36 : 42;
+        const alpha = 1 - Math.exp(-responseK * dt);
+        p.vx += (targetVx - p.vx) * alpha;
+        p.vy += (targetVy - p.vy) * alpha;
+        if (len === 0 && Math.hypot(p.vx, p.vy) < 4) {
+          p.vx = 0;
+          p.vy = 0;
+        }
+      }
+
+      const moveMag = Math.hypot(p.vx, p.vy);
+      if (moveMag > 8) {
+        p.facingX = p.vx / moveMag;
+        p.facingY = p.vy / moveMag;
+      }
+      if (moveMag > 5) p.walkPhase += dt * (moveMag * 0.044);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      this.resolveArenaAndObstacles(p);
+    }
+
+    spawnPortalPair() {
+      const margin = 135;
+      const leftY = margin + Math.random() * (864 - margin * 2);
+      const rightY = Math.max(margin, Math.min(864 - margin, 864 - leftY + (Math.random() - 0.5) * 160));
+      this.state.portalPair = {
+        a: this.nudgeOutOfObstacles(margin + Math.random() * 260, leftY, 52),
+        b: this.nudgeOutOfObstacles(1440 - margin - Math.random() * 260, rightY, 52),
+        radius: 28, cooldown: 0, lockTarget: null
+      };
+    }
+
+    updatePortals(dt) {
+      const st = this.state, cfg = st.cfg, p = st.player, c = st.columbina;
+      if (st.portalPair && st.portalPair.cooldown > 0) st.portalPair.cooldown = Math.max(0, st.portalPair.cooldown - dt);
+      st.pairPortalTimer += dt;
+      if (st.pairPortalTimer >= cfg.pairPortalRefresh && !st.ambushPortal) { st.pairPortalTimer = 0; this.spawnPortalPair(); }
+      if (c.stunTimer > 0) return;
+
+      if (!st.ambushPortal) {
+        st.ambushTimer -= dt;
+        if (st.ambushTimer <= 0 && Math.hypot(p.x - c.x, p.y - c.y) > 195) {
+          st.ambushTimer = cfg.ambushPortalInterval;
+          let angle = Math.atan2(p.vy, p.vx);
+          if (Math.hypot(p.vx, p.vy) < 15) angle = Math.atan2(p.y - c.y, p.x - c.x);
+          const off = angle + (Math.random() - 0.5) * 0.9;
+          const safeExit = this.nudgeOutOfObstacles(
+            Math.max(80, Math.min(1360, p.x + Math.cos(off) * 165)),
+            Math.max(80, Math.min(784, p.y + Math.sin(off) * 165)), 40
+          );
+          st.ambushPortal = { fromX: c.x, fromY: c.y, toX: safeExit.x, toY: safeExit.y, elapsed: 0, telegraphDuration: 1.25 };
+          c.channeling = true;
+          this.sound.playSFX('portal_open');
+          this.showWarning('⚠ 哥伦比娅开启了月距力传送门！注意落点！', 1.5);
+        }
+      } else {
+        st.ambushPortal.fromX = c.x; st.ambushPortal.fromY = c.y;
+        st.ambushPortal.elapsed += dt;
+        if (st.ambushPortal.elapsed >= st.ambushPortal.telegraphDuration) {
+          this.spawnBurst(c.x, c.y, '#f472b6', 16, 150);
+          c.x = st.ambushPortal.toX; c.y = st.ambushPortal.toY;
+          c.channeling = false; st.ambushPortal = null;
+          st.screenShake = Math.max(st.screenShake, 0.35);
+          this.spawnBurst(c.x, c.y, '#e879f9', 22, 185);
+          this.sound.playSFX('teleport');
+        }
+      }
+    }
+
+    updateColumbina(dt) {
+      const st = this.state, cfg = st.cfg, p = st.player, c = st.columbina;
+      if (c.stunTimer > 0) { c.stunTimer = Math.max(0, c.stunTimer - dt); c.vx = 0; c.vy = 0; return; }
+      let speed = Math.min(cfg.pursuerMaxSpeed, cfg.pursuerBaseSpeed + st.timeElapsed * cfg.speedRampPerSec);
+      if (st.ambushPortal) speed *= 0.38;
+
+      let targetX = p.x + p.vx * cfg.leadPrediction;
+      let targetY = p.y + p.vy * cfg.leadPrediction;
+
+      if (cfg.enablePortals && st.portalPair && st.portalPair.cooldown <= 0 && !st.ambushPortal) {
+        const pair = st.portalPair;
+        const directDist = Math.hypot(p.x - c.x, p.y - c.y);
+        const viaA = Math.hypot(pair.a.x - c.x, pair.a.y - c.y) + Math.hypot(p.x - pair.b.x, p.y - pair.b.y);
+        const viaB = Math.hypot(pair.b.x - c.x, pair.b.y - c.y) + Math.hypot(p.x - pair.a.x, p.y - pair.a.y);
+        if (viaA + 150 < directDist && viaA <= viaB) { pair.lockTarget = 'a'; targetX = pair.a.x; targetY = pair.a.y; }
+        else if (viaB + 150 < directDist && viaB < viaA) { pair.lockTarget = 'b'; targetX = pair.b.x; targetY = pair.b.y; }
+        else pair.lockTarget = null;
+        if (pair.lockTarget) {
+          const entry = pair.lockTarget === 'a' ? pair.a : pair.b;
+          const exit = pair.lockTarget === 'a' ? pair.b : pair.a;
+          if (Math.hypot(c.x - entry.x, c.y - entry.y) <= pair.radius + 8) {
+            this.spawnBurst(c.x, c.y, '#c084fc', 16, 140);
+            c.x = exit.x; c.y = exit.y; pair.cooldown = 4.2; pair.lockTarget = null;
+            st.screenShake = Math.max(st.screenShake, 0.3);
+            this.sound.playSFX('teleport');
+          }
+        }
+      }
+
+      const dx = targetX - c.x, dy = targetY - c.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      let dirX = dx / dist, dirY = dy / dist;
+      for (const obs of this.obstacles) {
+        const ox = obs.x - c.x, oy = obs.y - c.y;
+        const oDist = Math.hypot(ox, oy);
+        const avoidRange = obs.r + c.radius + 36;
+        if (oDist < avoidRange && oDist > 1) {
+          const dot = (ox / oDist) * dirX + (oy / oDist) * dirY;
+          if (dot > 0.2) {
+            const tx1 = -oy / oDist, ty1 = ox / oDist, tx2 = oy / oDist, ty2 = -ox / oDist;
+            const pick = (tx1 * dirX + ty1 * dirY) >= (tx2 * dirX + ty2 * dirY);
+            const w = ((avoidRange - oDist) / avoidRange) * 1.35;
+            dirX += (pick ? tx1 : tx2) * w; dirY += (pick ? ty1 : ty2) * w;
+          }
+        }
+      }
+      const norm = Math.hypot(dirX, dirY) || 1;
+      c.vx = (dirX / norm) * speed;
+      c.vy = (dirY / norm) * speed;
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      this.resolveArenaAndObstacles(c);
+    }
+
+    prepareNextInterference(isFirst = false) {
+      const st = this.state;
+      if (st.debuffBag.length === 0) {
+        const pool = ['electro', 'crystal', 'bloom'];
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        st.debuffBag = pool;
+      }
+      st.nextInterferenceType = st.debuffBag.pop();
+      st.interferenceInterval = isFirst ? st.cfg.firstInterferenceDelay : st.cfg.interferenceInterval;
+      st.interferenceTimer = 0;
+      st.interferenceWarned = false;
+    }
+
+    updateGravitationalInterference(dt) {
+      const st = this.state;
+      if (!st.nextInterferenceType) this.prepareNextInterference(false);
+      st.interferenceTimer += dt;
+      const remain = Math.max(0, st.interferenceInterval - st.interferenceTimer);
+      if (remain <= 1.6 && remain > 0) {
+        st.columbina.channeling = true;
+        if (!st.interferenceWarned) {
+          st.interferenceWarned = true;
+          this.sound.playSFX('warning');
+          this.showWarning('🌙 哥伦比娅正在凝聚「引力干涉」……', 1.5);
+        }
+      }
+      if (st.interferenceTimer >= st.interferenceInterval) {
+        const type = st.nextInterferenceType;
+        st.columbina.channeling = Boolean(st.ambushPortal);
+        this.applyDebuff(type);
+        this.prepareNextInterference(false);
+      }
+    }
+
+    applyDebuff(type) {
+      const st = this.state;
+      const meta = DEBUFF_META[type];
+      if (!meta) return;
+      st.activeDebuff = { type, meta, duration: meta.duration, remaining: meta.duration };
+      st.screenShake = Math.max(st.screenShake, 0.5);
+      st.interferenceWaves.push({ x: st.columbina.x, y: st.columbina.y, r: 24, maxR: 1180, speed: 960, color: meta.waveColor });
+      this.spawnBurst(st.player.x, st.player.y, meta.waveColor, 18, 150);
+      this.sound.playSFX(meta.sfx);
+
+      if (type === 'crystal') this.spawnCrystalTraps();
+
+      const b = this.dom.debuffBanner;
+      b.classList.remove('hidden', 'theme-electro', 'theme-crystal', 'theme-bloom');
+      b.classList.add(meta.themeClass);
+      this.dom.debuffIcon.textContent = meta.icon;
+      this.dom.debuffTitle.textContent = meta.title;
+      this.dom.debuffDesc.textContent = meta.desc;
+      this.dom.debuffRemain.textContent = `${meta.duration.toFixed(1)}s`;
+      this.dom.debuffBar.style.width = '100%';
+      this.dom.debuffBar.style.background = meta.barGradient;
+
+      if (!st.pickups.some((it) => it.kind === 'cleanse') && st.pickups.length < 4) this.spawnPickup('cleanse');
+    }
+
+    spawnCrystalTraps() {
+      const st = this.state, p = st.player, margin = 110;
+      for (let t = 0; t < CRYSTAL_TRAP_COUNT; t++) {
+        let pos = { x: 260 + t * 420, y: 432 };
+        for (let attempt = 0; attempt < 30; attempt++) {
+          const cand = this.nudgeOutOfObstacles(margin + Math.random() * (1440 - margin * 2), margin + Math.random() * (864 - margin * 2), 58);
+          if (Math.hypot(cand.x - p.x, cand.y - p.y) >= 115 && st.crystalTraps.every((tr) => Math.hypot(tr.x - cand.x, tr.y - cand.y) >= 150)) {
+            pos = cand; break;
+          }
+        }
+        st.crystalTraps.push({ x: pos.x, y: pos.y, radius: CRYSTAL_TRAP_RADIUS, remaining: CRYSTAL_TRAP_DURATION, phase: Math.random() * Math.PI * 2 });
+        this.spawnBurst(pos.x, pos.y, '#fbbf24', 12, 110);
+      }
+    }
+
+    updateCrystalTraps(dt) {
+      const st = this.state, p = st.player;
+      for (let i = st.crystalTraps.length - 1; i >= 0; i--) {
+        const trap = st.crystalTraps[i];
+        trap.remaining -= dt;
+        if (trap.remaining <= 0) { st.crystalTraps.splice(i, 1); continue; }
+        if (Math.hypot(p.x - trap.x, p.y - trap.y) <= trap.radius) {
+          if (p.crystalSlowTimer <= 0) {
+            this.sound.playSFX('trap_slow');
+            st.floatingTexts.push({ x: p.x, y: p.y - 32, text: '💎 误入月结晶陷阱! 减速30%', color: '#fde047', size: 13, life: 1.0, maxLife: 1.0 });
+          }
+          p.crystalSlowTimer = CRYSTAL_SLOW_DURATION;
+        }
+      }
+    }
+
+    updateActiveDebuff(dt) {
+      const st = this.state;
+      if (!st.activeDebuff) return;
+      st.activeDebuff.remaining -= dt;
+      if (st.activeDebuff.remaining <= 0) {
+        st.activeDebuff = null;
+        this.dom.debuffBanner.classList.add('hidden');
+      } else {
+        this.dom.debuffRemain.textContent = `${st.activeDebuff.remaining.toFixed(1)}s`;
+        this.dom.debuffBar.style.width = `${Math.max(0, (st.activeDebuff.remaining / st.activeDebuff.duration) * 100)}%`;
+      }
+    }
+
+    updatePickups(dt) {
+      const st = this.state, p = st.player;
+      st.pickupSpawnTimer -= dt;
+      if (st.pickupSpawnTimer <= 0) {
+        st.pickupSpawnTimer = 4.2;
+        if (st.pickups.filter((i) => i.kind === 'gear').length < 3) this.spawnPickup('gear');
+      }
+      for (let i = st.pickups.length - 1; i >= 0; i--) {
+        const item = st.pickups[i];
+        if (Math.hypot(p.x - item.x, p.y - item.y) <= p.radius + 20) {
+          st.pickups.splice(i, 1);
+          if (item.kind === 'cleanse') {
+            this.sound.playSFX('cleanse'); st.score += 200;
+            this.spawnBurst(item.x, item.y, '#7be0ff', 18, 150);
+            st.activeDebuff = null; p.crystalSlowTimer = 0; st.crystalTraps = [];
+            this.dom.debuffBanner.classList.add('hidden');
+            st.floatingTexts.push({ x: p.x, y: p.y - 30, text: '🔔 净化完成! +200', color: '#7be0ff', size: 14, life: 1.1, maxLife: 1.1 });
+          } else {
+            this.sound.playSFX('pickup'); st.score += 120;
+            p.dashCooldown = Math.max(0, p.dashCooldown - 1.2);
+            p.speedBoostTimer = 1.25;
+            if (p.gearCharges < 3) p.gearCharges += 1;
+            this.spawnBurst(item.x, item.y, '#ffe39f', 14, 130);
+            st.floatingTexts.push({
+              x: p.x, y: p.y - 28,
+              text: p.gearCharges >= 3 ? '⚙ 极星辉域就绪 [E]! +120' : `⚙ 充能 (${p.gearCharges}/3) +120`,
+              color: p.gearCharges >= 3 ? '#7dd3fc' : '#ffe39f', size: 14, life: 1.0, maxLife: 1.0
+            });
+          }
+        }
+      }
+    }
+
+    spawnPickup(kind) {
+      const margin = 95;
+      let pos = { x: 720, y: 432 };
+      for (let i = 0; i < 12; i++) {
+        const cand = this.nudgeOutOfObstacles(margin + Math.random() * (1440 - margin * 2), margin + Math.random() * (864 - margin * 2), 36);
+        if (Math.hypot(cand.x - this.state.player.x, cand.y - this.state.player.y) > 130) { pos = cand; break; }
+      }
+      this.state.pickups.push({ kind, x: pos.x, y: pos.y, phase: Math.random() * Math.PI * 2 });
+    }
+
+    checkPursuitCollision() {
+      const st = this.state, p = st.player, c = st.columbina;
+      const dist = Math.hypot(p.x - c.x, p.y - c.y);
+      const hitDist = p.radius + c.radius - 4;
+      if (dist <= hitDist) {
+        if (p.invulnTimer > 0 || c.stunTimer > 0) return;
+        p.hp -= 1; this.renderHpHUD(); this.sound.playSFX('hit');
+        st.screenShake = 0.85; this.spawnBurst(p.x, p.y, '#fb7185', 26, 210);
+        if (p.hp <= 0) { this.handleGameOver(); return; }
+        p.invulnTimer = 1.85;
+        const pa = Math.atan2(c.y - p.y, c.x - p.x);
+        c.x += Math.cos(pa) * 185; c.y += Math.sin(pa) * 185;
+        this.resolveArenaAndObstacles(c);
+        this.pushBubble('player', '普隆尼亚，快帮我拦住她！', 2.2);
+      } else if (dist <= hitDist + 32 && st.grazeCooldown <= 0) {
+        st.grazeCooldown = 1.05; st.grazeCount++; st.score += 65; this.sound.playSFX('graze');
+        st.floatingTexts.push({ x: p.x, y: p.y - 26, text: '✨ 极限闪避 +65', color: '#fef08a', size: 13, life: 0.75, maxLife: 0.75 });
+      }
+    }
+
+    handleGameOver() {
+      this.mode = 'gameover'; this.sound.stopBGM(); this.sound.playSFX('gameover');
+      const st = this.state, diffId = st.difficulty;
+      const prev = this.records[diffId]?.bestTime || 0;
+      const isNew = st.timeElapsed > prev;
+      if (isNew) { this.records[diffId] = { bestTime: st.timeElapsed }; this.saveRecords(); }
+      let rank = '工坊逃逸学徒';
+      if (st.timeElapsed >= 75) rank = '跨越三月的星辉宗师';
+      else if (st.timeElapsed >= 40) rank = '发条走位大师';
+      else if (st.timeElapsed >= 18) rank = '敏捷的奇械师';
+
+      this.dom.debuffBanner.classList.add('hidden');
+      this.dom.warningToast.classList.add('hidden');
+      this.dom.btnPause.classList.add('hidden');
+      this.dom.screenGameOver.classList.remove('hidden');
+      this.syncMobileControlsVisibility();
+      this.dom.goRank.textContent = `称号：${rank}`;
+      this.dom.goDiff.textContent = st.cfg.name;
+      this.dom.goTime.textContent = this.formatTime(st.timeElapsed);
+      this.dom.goNewRecord.classList.toggle('hidden', !isNew);
+      this.dom.goScore.textContent = String(st.score);
+      this.dom.goGraze.textContent = `${st.grazeCount} 次`;
+    }
+
+    updateEffects(dt) {
+      const st = this.state;
+      for (let i = st.particles.length - 1; i >= 0; i--) {
+        const pt = st.particles[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+        if (pt.life <= 0) st.particles.splice(i, 1);
+      }
+      for (let i = st.afterimages.length - 1; i >= 0; i--) {
+        st.afterimages[i].alpha -= dt * 3.6; // ~0.28s 流畅残影拖尾，匹配 test.html
+        if (st.afterimages[i].alpha <= 0) st.afterimages.splice(i, 1);
+      }
+      for (let i = st.interferenceWaves.length - 1; i >= 0; i--) {
+        st.interferenceWaves[i].r += st.interferenceWaves[i].speed * dt;
+        if (st.interferenceWaves[i].r >= st.interferenceWaves[i].maxR) st.interferenceWaves.splice(i, 1);
+      }
+      for (let i = st.beams.length - 1; i >= 0; i--) {
+        st.beams[i].life -= dt;
+        if (st.beams[i].life <= 0) st.beams.splice(i, 1);
+      }
+      for (let i = st.floatingTexts.length - 1; i >= 0; i--) {
+        st.floatingTexts[i].y -= 24 * dt; st.floatingTexts[i].life -= dt;
+        if (st.floatingTexts[i].life <= 0) st.floatingTexts.splice(i, 1);
+      }
+      for (let i = st.dialogBubbles.length - 1; i >= 0; i--) {
+        st.dialogBubbles[i].remaining -= dt;
+        if (st.dialogBubbles[i].remaining <= 0) st.dialogBubbles.splice(i, 1);
+      }
+    }
+
+    resolveArenaAndObstacles(entity) {
+      const r = entity.radius, pad = 20 + r;
+      if (entity.x < pad) entity.x = pad; if (entity.x > 1440 - pad) entity.x = 1440 - pad;
+      if (entity.y < pad) entity.y = pad; if (entity.y > 864 - pad) entity.y = 864 - pad;
+      for (const obs of this.obstacles) {
+        const dx = entity.x - obs.x, dy = entity.y - obs.y, dist = Math.hypot(dx, dy), minD = obs.r + r;
+        if (dist < minD) {
+          const nx = dist > 0.001 ? dx / dist : 1, ny = dist > 0.001 ? dy / dist : 0;
+          entity.x = obs.x + nx * minD; entity.y = obs.y + ny * minD;
+        }
+      }
+    }
+
+    nudgeOutOfObstacles(x, y, clearance) {
+      let rx = x, ry = y;
+      for (const obs of this.obstacles) {
+        const dx = rx - obs.x, dy = ry - obs.y, dist = Math.hypot(dx, dy), minD = obs.r + clearance;
+        if (dist < minD) {
+          const ang = dist > 0.01 ? Math.atan2(dy, dx) : 0;
+          rx = obs.x + Math.cos(ang) * minD; ry = obs.y + Math.sin(ang) * minD;
+        }
+      }
+      return { x: Math.max(60, Math.min(1380, rx)), y: Math.max(60, Math.min(804, ry)) };
+    }
+
+    spawnBurst(x, y, color, count = 14, maxSpeed = 140) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+        const spd = 30 + Math.random() * maxSpeed;
+        const life = 0.32 + Math.random() * 0.32;
+        this.state.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 2 + Math.random() * 2.4, color, life, maxLife: life });
+      }
+    }
+
+    pushBubble(who, text, duration = 2.4) {
+      this.state.dialogBubbles = this.state.dialogBubbles.filter((b) => b.who !== who);
+      this.state.dialogBubbles.push({ who, text, remaining: duration });
+    }
+
+    showWarning(msg, duration = 1.6) {
+      this.dom.warningToast.textContent = msg;
+      this.dom.warningToast.classList.remove('hidden');
+      this.state.warningToastTimer = duration;
+    }
+
+    renderHpHUD() {
+      const p = this.state.player;
+      this.dom.hudHp.innerHTML = '';
+      for (let i = 0; i < p.maxHp; i++) {
+        const span = document.createElement('span');
+        span.className = 'hp-gear' + (i >= p.hp ? ' lost' : '');
+        span.textContent = '⚙';
+        this.dom.hudHp.appendChild(span);
+      }
+    }
+
+    updateHUD() {
+      const st = this.state, p = st.player, c = st.columbina;
+      this.dom.hudTime.textContent = this.formatTime(st.timeElapsed);
+      this.dom.hudScore.textContent = String(st.score);
+      this.dom.hudGraze.textContent = String(st.grazeCount);
+
+      const isShoot = Boolean(st.polarDomain && p.inPolarDomain);
+      this.dom.hudDashBox.classList.toggle('superconduct-mode', isShoot);
+      this.dom.hudDashBar.classList.toggle('superconduct-fill', isShoot);
+      this.dom.hudDashTitle.innerHTML = isShoot ? '✦ 解算射击 <kbd>Space</kbd>' : '发条急旋 <kbd>Space</kbd>';
+      if (p.dashCooldown <= 0) {
+        this.dom.hudDashText.textContent = isShoot ? '可射击' : '就绪';
+        this.dom.hudDashBar.style.width = '100%';
+      } else {
+        this.dom.hudDashText.textContent = `${p.dashCooldown.toFixed(1)}s`;
+        this.dom.hudDashBar.style.width = `${Math.max(0, (1 - p.dashCooldown / p.dashMaxCooldown) * 100)}%`;
+      }
+
+      const pips = this.dom.hudGearPips.children;
+      if (st.polarDomain) {
+        this.dom.hudSkillBox.classList.remove('ready');
+        this.dom.hudSkillBox.classList.add('active-domain');
+        this.dom.hudSkillText.textContent = `辉域 ${st.polarDomain.remaining.toFixed(1)}s`;
+        const ratio = st.polarDomain.remaining / st.polarDomain.duration;
+        for (let i = 0; i < pips.length; i++) pips[i].className = 'charge-pip' + (ratio > i / pips.length ? ' filled' : '');
+      } else if (p.gearCharges >= 3) {
+        this.dom.hudSkillBox.classList.add('ready');
+        this.dom.hudSkillBox.classList.remove('active-domain');
+        this.dom.hudSkillText.textContent = '就绪! 按 E';
+        for (let i = 0; i < pips.length; i++) pips[i].className = 'charge-pip filled';
+      } else {
+        this.dom.hudSkillBox.classList.remove('ready', 'active-domain');
+        this.dom.hudSkillText.textContent = `齿轮 ${p.gearCharges}/3`;
+        for (let i = 0; i < pips.length; i++) pips[i].className = 'charge-pip' + (i < p.gearCharges ? ' filled' : '');
+      }
+
+      // 同步移动端双圆形按键状态
+      if (this.dom.btnTouchDash) {
+        this.dom.btnTouchDash.classList.toggle('superconduct-mode', isShoot);
+        this.dom.btnTouchDash.classList.toggle('cooling', p.dashCooldown > 0);
+        if (this.dom.touchDashIcon) this.dom.touchDashIcon.textContent = isShoot ? '✦' : '⚡';
+        if (this.dom.touchDashText) {
+          this.dom.touchDashText.textContent = p.dashCooldown > 0
+            ? `${p.dashCooldown.toFixed(1)}s`
+            : (isShoot ? '解算射击' : '冲刺');
+        }
+      }
+      if (this.dom.btnTouchSkill) {
+        const ready = !st.polarDomain && p.gearCharges >= 3;
+        this.dom.btnTouchSkill.classList.toggle('skill-ready', ready);
+        this.dom.btnTouchSkill.classList.toggle('domain-active', Boolean(st.polarDomain));
+        if (this.dom.touchSkillIcon) this.dom.touchSkillIcon.textContent = st.polarDomain ? '✦' : (ready ? 'E' : '⚙');
+        if (this.dom.touchSkillText) {
+          this.dom.touchSkillText.textContent = st.polarDomain
+            ? `${st.polarDomain.remaining.toFixed(1)}s`
+            : (ready ? '辉域' : `${p.gearCharges}/3`);
+        }
+      }
+
+      this.dom.hudDistance.textContent = `${(Math.hypot(p.x - c.x, p.y - c.y) / PIXELS_PER_METER).toFixed(1)} m`;
+      if (c.stunTimer > 0) this.dom.hudPursuerState.textContent = `❄️ 眩晕中 (${c.stunTimer.toFixed(1)}s)`;
+      else if (st.ambushPortal) this.dom.hudPursuerState.textContent = '正在开启月距跃迁门！';
+      else this.dom.hudPursuerState.textContent = '浮空追猎中 ♪';
+
+      if (st.cfg.enableInterference) {
+        const remain = Math.max(0, st.interferenceInterval - st.interferenceTimer);
+        this.dom.hudInterferenceTimer.textContent = `${remain.toFixed(1)}s`;
+        this.dom.hudInterferenceBar.style.width = `${Math.min(100, (st.interferenceTimer / st.interferenceInterval) * 100)}%`;
+        this.dom.hudInterferenceLabel.textContent = remain <= 1.6 ? '⚠ 引力干涉即将爆发!' : '引力干涉蓄力中';
+      }
+      if (st.cfg.enablePortals) {
+        if (st.ambushPortal) this.dom.hudPortalText.textContent = '月距跃迁门：蓄力锁定中！';
+        else if (st.portalPair && st.portalPair.cooldown > 0) this.dom.hudPortalText.textContent = `月距双生门：重塑中 (${st.portalPair.cooldown.toFixed(1)}s)`;
+        else this.dom.hudPortalText.textContent = '月距力传送门：活跃';
+      }
+    }
+
+    formatTime(sec) {
+      const total = Math.max(0, sec);
+      return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(Math.floor(total % 60)).padStart(2, '0')}.${Math.floor((total * 10) % 10)}`;
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    window.OCGame3D = new EscapeGame3D();
+  });
+})();

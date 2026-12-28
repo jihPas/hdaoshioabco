@@ -444,12 +444,163 @@ body.is-touch-device .mobile-controls:not(.hidden) { display: block; }
 .touch-label { font-size: 11px; font-weight: 800; line-height: 1.1; }
 .touch-dash-btn .touch-label { font-size: 11.5px; }
 
-/* 移动端紧凑横屏适配，避免顶部 HUD 与虚拟按键冲突 */
-@media (max-height: 520px) and (pointer: coarse) {
-  .hud-panel { width: 196px; padding: 8px 10px; }
-  .hud-avatar { width: 34px; height: 34px; }
-  .timer-display { font-size: 22px; }
-  .title-dock { padding: 10px 14px; }
-  .game-title { font-size: 18px; }
-  .debuff-banner { bottom: 116px; min-width: 260px; padding: 7px 12px; }
+/* 模型就绪后自动淡出，减少画面顶部常驻遮挡 */
+.model-status-pill.ready {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease 1.5s, border-color 0.3s ease;
+}
+
+/* =====================================================================
+   移动端极致紧凑适配（覆盖触屏设备与横屏小高屏，PC 端 100% 不受影响）
+   目标：让 >85% 的 3D 视野彻底露出来，按键与 HUD 不挡角色和路线
+   ===================================================================== */
+@media (pointer: coarse), (hover: none), (max-width: 900px) {
+  /* 顶部快捷按钮：仅保留紧凑图标 */
+  #top-controls { top: 6px; right: max(8px, env(safe-area-inset-right)); gap: 5px; }
+  .icon-btn { padding: 4px 8px; font-size: 12px; gap: 0; background: rgba(11, 15, 30, 0.65); }
+  .icon-btn .btn-label { display: none; }
+
+  /* 顶部加载状态条缩小 */
+  .model-status-pill { top: 5px; padding: 2px 9px; font-size: 10px; gap: 5px; max-width: 72vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-dot { width: 6px; height: 6px; }
+  .portrait-hint { top: 34px; font-size: 10.5px; padding: 2px 10px; }
+
+  /* 局内 HUD 整体压至 ~42px 高 */
+  #hud { padding: 6px max(8px, env(safe-area-inset-left)) 0; }
+
+  .hud-left {
+    width: auto;
+    padding: 4px 9px 4px 4px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(11, 15, 30, 0.68);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  }
+  .hud-left .char-header { margin-bottom: 0; gap: 5px; }
+  .hud-left .hud-avatar { width: 24px; height: 24px; border-width: 1.5px; }
+  .hud-left .char-name { font-size: 11px; line-height: 1.1; white-space: nowrap; }
+  .hud-left .char-sub,
+  .hud-left .elem-pill,
+  .hud-left .dash-box,
+  .hud-left .skill-box { display: none !important; }
+  .hud-left .hp-row { margin: 0; gap: 2px; font-size: 13px; }
+
+  .hud-center { margin-top: 0; gap: 1px; }
+  .diff-pill { font-size: 9px; padding: 1px 6px; }
+  .timer-display { font-size: 17px; line-height: 1.1; }
+  .score-row { font-size: 10px; gap: 5px; }
+  .interference-box { width: 140px; padding: 3px 7px; margin-top: 2px; }
+  .interference-header { font-size: 9.5px; margin-bottom: 2px; }
+  .interference-track { height: 4px; }
+
+  .hud-right {
+    width: auto;
+    padding: 4px 9px;
+    border-radius: 12px;
+    margin-top: 30px;
+    background: rgba(11, 15, 30, 0.68);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  }
+  .hud-right .char-header { margin-bottom: 2px; gap: 0; }
+  .hud-right .hud-avatar,
+  .hud-right .char-sub,
+  .hud-right .elem-pill { display: none !important; }
+  .hud-right .char-name { font-size: 10.5px; line-height: 1.1; }
+  .distance-row { font-size: 11px; gap: 6px; margin-bottom: 0; }
+  .portal-status { font-size: 9.5px; padding: 1px 6px; margin-top: 2px; }
+  .portal-dot { width: 5px; height: 5px; }
+
+  /* 负面状态与警告条缩小置底，不挡中央角色 */
+  .debuff-banner {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    min-width: 190px;
+    max-width: 260px;
+    padding: 5px 10px;
+    gap: 8px;
+    border-radius: 11px;
+  }
+  .debuff-icon { width: 26px; height: 26px; font-size: 15px; border-radius: 7px; }
+  .debuff-title-row { font-size: 11px; }
+  .debuff-desc { font-size: 9.5px; margin-bottom: 2px; }
+  .debuff-track { height: 4px; }
+  .warning-toast { top: 68px; font-size: 11px; padding: 3px 12px; }
+
+  /* 左下/右下虚拟摇杆与技能键：缩小 + 半透明 */
+  .joystick-zone {
+    left: max(6px, env(safe-area-inset-left));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: 136px;
+    height: 136px;
+  }
+  .joy-base {
+    left: 20px;
+    bottom: 20px;
+    width: 86px;
+    height: 86px;
+    opacity: 0.72;
+    border-width: 1.5px;
+  }
+  .joy-base.active { opacity: 0.96; }
+  .joy-knob { width: 36px; height: 36px; border-width: 1.5px; }
+
+  .mobile-actions {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 122px;
+    height: 116px;
+  }
+  .touch-dash-btn { width: 64px; height: 64px; opacity: 0.84; border-width: 1.5px; }
+  .touch-skill-btn { width: 48px; height: 48px; left: 2px; top: 4px; border-width: 1.5px; }
+  .touch-dash-btn .touch-icon { font-size: 18px; }
+  .touch-skill-btn .touch-icon { font-size: 15px; }
+  .touch-dash-btn .touch-label { font-size: 10px; }
+  .touch-skill-btn .touch-label { font-size: 9.5px; }
+
+  /* 标题栏：极简紧凑底部条，3 难度强制横排，让出 70%+ 3D 视野 */
+  .title-dock-screen { bottom: max(6px, env(safe-area-inset-bottom)); padding: 0 8px; }
+  .title-dock {
+    max-width: 540px;
+    padding: 7px 10px;
+    border-radius: 14px;
+    background: rgba(11, 15, 30, 0.72);
+    backdrop-filter: blur(8px);
+  }
+  .title-eyebrow,
+  .duo-chips,
+  .diff-desc,
+  .controls-inline { display: none !important; }
+  .dock-head { margin-bottom: 5px; justify-content: center; }
+  .game-title { font-size: 14px; }
+  .difficulty-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .diff-card { padding: 5px 7px; border-radius: 9px; border-width: 1px; }
+  .diff-card-top { align-items: center; gap: 3px; margin-bottom: 2px; }
+  .diff-name { font-size: 12px; }
+  .diff-tag { font-size: 9px; padding: 1px 4px; }
+  .diff-record { font-size: 9.5px; }
+  .start-actions { justify-content: space-between; gap: 8px; }
+  .hardcore-toggle { font-size: 11px; gap: 4px; }
+  .primary-btn { padding: 6px 16px; font-size: 12px; }
+  .secondary-btn, .ghost-btn { padding: 6px 14px; font-size: 12px; }
+
+  /* 暂停/结算弹窗防溢出 */
+  .modal-card { max-height: 90vh; overflow-y: auto; padding: 14px; border-radius: 15px; }
+  .go-chibi { width: 44px; height: 44px; }
+  .modal-heading { font-size: 17px; }
+  .go-quote { font-size: 11px; margin-bottom: 8px; }
+  .stats-grid { gap: 6px; margin-bottom: 10px; }
+  .stat-item { padding: 6px 8px; }
+}
+
+/* 针对 JS 检测到的触屏宽屏设备（如平板）同样应用紧凑布局 */
+body.is-touch-device .model-status-pill.ready {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease 1.5s, border-color 0.3s ease;
 }

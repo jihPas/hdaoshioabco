@@ -216,9 +216,12 @@
 
       this.width = window.innerWidth;
       this.height = window.innerHeight;
+      this.isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 900);
 
-      this.zoom = 1.0; // 滚轮缩放倍率：0.48 (超近赏模) ~ 1.45 (全局战术)
-      this.targetZoom = 1.0;
+      // 移动端默认略微拉远视角，避免小屏视野受限
+      const defaultZoom = this.isMobile ? 1.18 : 1.0;
+      this.zoom = defaultZoom; // 滚轮缩放倍率：0.48 (超近赏模) ~ 1.45 (全局战术)
+      this.targetZoom = defaultZoom;
       this.camLook = new THREE.Vector3(0, 0.8, 0);
       this.time = 0;
 
@@ -280,10 +283,10 @@
 
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
-        antialias: true,
+        antialias: !this.isMobile,
         powerPreference: 'high-performance'
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.35 : 2));
       this.renderer.setSize(this.width, this.height, false);
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       // 关闭 ACES 压灰，保持二次元亮色皮肤与裙摆通透饱满
@@ -292,8 +295,16 @@
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-      // 细化深蓝黑描边，避免边缘发脏发糊
-      this.effect = (typeof THREE.OutlineEffect === 'function')
+      // 捕获移动端显存回收，避免静默黑屏
+      this.canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        if (this.onLoadStatus) {
+          this.onLoadStatus({ done: true, pmx: false, text: '手机图形上下文已中断，请刷新页面或用系统浏览器打开' });
+        }
+      });
+
+      // 移动端关闭 OutlineEffect 双遍描边以减半渲染开销，保留 Fresnel 轮廓光
+      this.effect = (!this.isMobile && typeof THREE.OutlineEffect === 'function')
         ? new THREE.OutlineEffect(this.renderer, {
             defaultThickness: 0.0018,
             defaultColor: [0.06, 0.08, 0.16],
@@ -312,7 +323,8 @@
       this.dirLight = new THREE.DirectionalLight(0xfff4e6, 2.35);
       this.dirLight.position.set(18, 28, 20);
       this.dirLight.castShadow = true;
-      this.dirLight.shadow.mapSize.set(2048, 2048);
+      const shadowRes = this.isMobile ? 1024 : 2048;
+      this.dirLight.shadow.mapSize.set(shadowRes, shadowRes);
       this.dirLight.shadow.camera.near = 6;
       this.dirLight.shadow.camera.far = 90;
       const d = 30;
@@ -1145,7 +1157,7 @@
       this.renderer.setSize(this.width, this.height, false);
 
       if (this.overlayCanvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.35 : 2);
         this.overlayCanvas.width = Math.floor(this.width * dpr);
         this.overlayCanvas.height = Math.floor(this.height * dpr);
         this.overlayCanvas.style.width = `${this.width}px`;

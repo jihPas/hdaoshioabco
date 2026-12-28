@@ -26,6 +26,16 @@
 
   const STORAGE_KEY = 'oc_sandrone_escape_records_v2_3d';
   const PIXELS_PER_METER = 30;
+  // 脚底光环可见半径 (~1.05 3D 单位 = 31.5px) + 外扩 3m 磁铁拾取范围
+  const FOOT_RING_RADIUS = 1.05 * PIXELS_PER_METER;
+  const MAGNET_PICKUP_RADIUS = FOOT_RING_RADIUS + 3 * PIXELS_PER_METER; // 121.5px
+  const MAGNET_COLLECT_RADIUS = 22;
+  // 发条浮环（凳子.pmx 奖励时间快速移动道具，与极星辉域 0/3 齿轮完全独立零冲突）
+  const BENCH_DURATION = 8.0;
+  const BENCH_SPEED_MULT = 1.35;
+  const BENCH_DASH_CD_MULT = 0.5; // 冲刺 CD 减半：2.2s -> 1.1s
+  const BENCH_SPAWN_GEARS = 5;    // 每累计拾取 5 个齿轮额外刷新 1 次
+  const BENCH_SPAWN_INTERVAL = 22.0; // 或每存活 22 秒刷新 1 次
   const CRYSTAL_TRAP_COUNT = 3;
   const CRYSTAL_TRAP_RADIUS = 2.5 * PIXELS_PER_METER; // 75px = 2.5 3D units
   const CRYSTAL_TRAP_DURATION = 10.0;
@@ -444,7 +454,8 @@
           facingX: 1, facingY: 0,
           hp: 3, maxHp: 3, invulnTimer: 0, dashCooldown: 0, dashMaxCooldown: 2.2,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
-          speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false
+          speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false,
+          benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
           x: 825, y: 410, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
@@ -486,7 +497,8 @@
           facingX: 1, facingY: 0,
           hp: maxHp, maxHp, invulnTimer: 0.8, dashCooldown: 0, dashMaxCooldown: 2.2,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
-          speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false
+          speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false,
+          benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
           x: 1100, y: 432, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
@@ -506,6 +518,8 @@
         interferenceTimer: 0,
         interferenceWarned: false,
         pickupSpawnTimer: 1.2,
+        benchSpawnTimer: BENCH_SPAWN_INTERVAL,
+        benchGearCounter: 0,
         warningToastTimer: 0,
         pickups: [],
         particles: [],
@@ -692,14 +706,20 @@
           dirY = p.facingY || 0;
         }
       }
+      const riding = p.benchTimer > 0;
       p.dashActive = true;
       p.dashTimer = 0.19;
-      p.dashCooldown = p.dashMaxCooldown;
+      p.dashCooldown = riding ? p.dashMaxCooldown * BENCH_DASH_CD_MULT : p.dashMaxCooldown;
       p.dashGhostTimer = 0;
       p.dashDirX = dirX; p.dashDirY = dirY;
       p.invulnTimer = Math.max(p.invulnTimer, 0.24);
       this.sound.playSFX('dash');
-      this.spawnBurst(p.x, p.y, '#7dd3fc', 14, 165);
+      if (riding) {
+        this.spawnBurst(p.x, p.y, '#fde047', 10, 185);
+        this.spawnBurst(p.x, p.y, '#7dd3fc', 10, 175);
+      } else {
+        this.spawnBurst(p.x, p.y, '#7dd3fc', 14, 165);
+      }
       return true;
     }
 
@@ -715,6 +735,7 @@
       }
       if (p.speedBoostTimer > 0) p.speedBoostTimer = Math.max(0, p.speedBoostTimer - dt);
       if (p.crystalSlowTimer > 0) p.crystalSlowTimer = Math.max(0, p.crystalSlowTimer - dt);
+      if (p.benchTimer > 0) p.benchTimer = Math.max(0, p.benchTimer - dt);
 
       let ix = 0, iy = 0;
       if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iy -= 1;
@@ -738,14 +759,16 @@
       const len = Math.hypot(ix, iy);
       if (len > 0) { ix /= len; iy /= len; }
 
+      const riding = p.benchTimer > 0;
       let speed = st.cfg.playerSpeed;
-      if (st.activeDebuff && st.activeDebuff.type === 'electro') speed *= 0.78;
-      if (p.crystalSlowTimer > 0) speed *= CRYSTAL_SLOW_MULT;
+      if (st.activeDebuff && st.activeDebuff.type === 'electro') speed *= (riding ? 0.89 : 0.78);
+      if (p.crystalSlowTimer > 0) speed *= (riding ? 0.85 : CRYSTAL_SLOW_MULT);
       if (p.speedBoostTimer > 0) speed *= 1.18;
+      if (riding) speed *= BENCH_SPEED_MULT;
 
       if (p.dashActive) {
         p.dashTimer -= dt;
-        const dashSpeed = st.cfg.playerSpeed * 2.46; // 匹配 test.html 27.5 / 11.2 爆发比
+        const dashSpeed = st.cfg.playerSpeed * (riding ? 2.75 : 2.46); // 匹配 test.html 27.5 / 11.2 爆发比
         p.vx = p.dashDirX * dashSpeed;
         p.vy = p.dashDirY * dashSpeed;
         p.dashGhostTimer = (p.dashGhostTimer || 0) - dt;
@@ -993,9 +1016,37 @@
         st.pickupSpawnTimer = 4.2;
         if (st.pickups.filter((i) => i.kind === 'gear').length < 3) this.spawnPickup('gear');
       }
+      // 独立刷新奖励道具「发条浮环（凳子.pmx）」，不占普通齿轮 3 个上限名额
+      if (p.benchTimer <= 0 && !st.pickups.some((i) => i.kind === 'bench')) {
+        st.benchSpawnTimer = (st.benchSpawnTimer ?? BENCH_SPAWN_INTERVAL) - dt;
+        if (st.benchSpawnTimer <= 0 || (st.benchGearCounter || 0) >= BENCH_SPAWN_GEARS) {
+          this.spawnPickup('bench');
+          st.benchSpawnTimer = BENCH_SPAWN_INTERVAL;
+          st.benchGearCounter = 0;
+          this.showWarning('✨ 场上出现了一个「飞天小板凳」…？', 2.4);
+        }
+      }
       for (let i = st.pickups.length - 1; i >= 0; i--) {
         const item = st.pickups[i];
-        if (Math.hypot(p.x - item.x, p.y - item.y) <= p.radius + 20) {
+        const dx = p.x - item.x;
+        const dy = p.y - item.y;
+        let dist = Math.hypot(dx, dy);
+
+        // 以脚底光环中心为圆心、外扩 3m 作为磁铁吸附范围
+        if (dist <= MAGNET_PICKUP_RADIUS) {
+          item.magnetized = true;
+        }
+        if (item.magnetized) {
+          item.magnetSpeed = Math.min(960, (item.magnetSpeed || 260) + 1900 * dt);
+          const step = Math.min(dist, item.magnetSpeed * dt);
+          if (dist > 0.001) {
+            item.x += (dx / dist) * step;
+            item.y += (dy / dist) * step;
+            dist -= step;
+          }
+        }
+
+        if (dist <= MAGNET_COLLECT_RADIUS) {
           st.pickups.splice(i, 1);
           if (item.kind === 'cleanse') {
             this.sound.playSFX('cleanse'); st.score += 200;
@@ -1003,11 +1054,26 @@
             st.activeDebuff = null; p.crystalSlowTimer = 0; st.crystalTraps = [];
             this.dom.debuffBanner.classList.add('hidden');
             st.floatingTexts.push({ x: p.x, y: p.y - 30, text: '🔔 净化完成! +200', color: '#7be0ff', size: 14, life: 1.1, maxLife: 1.1 });
+          } else if (item.kind === 'bench') {
+            this.sound.playSFX('vortex_boost');
+            st.score += 180;
+            p.benchTimer = BENCH_DURATION;
+            p.benchMaxDuration = BENCH_DURATION;
+            p.dashCooldown = Math.min(p.dashCooldown, p.dashMaxCooldown * BENCH_DASH_CD_MULT);
+            this.spawnBurst(item.x, item.y, '#fde047', 16, 170);
+            this.spawnBurst(item.x, item.y, '#7dd3fc', 16, 160);
+            st.floatingTexts.push({
+              x: p.x, y: p.y - 34,
+              text: '✦ 茶会用战术突击悬浮机关! 移速+35% 冲刺CD减半 (8.0s)',
+              color: '#fde047', size: 14, life: 1.45, maxLife: 1.45
+            });
+            this.pushBubble('player', '不是「飞天小板凳」，是茶会用战术突击悬浮机关，符合淑女气度的移动工具！', 2.8);
           } else {
             this.sound.playSFX('pickup'); st.score += 120;
             p.dashCooldown = Math.max(0, p.dashCooldown - 1.2);
             p.speedBoostTimer = 1.25;
             if (p.gearCharges < 3) p.gearCharges += 1;
+            if (p.benchTimer <= 0) st.benchGearCounter = (st.benchGearCounter || 0) + 1;
             this.spawnBurst(item.x, item.y, '#ffe39f', 14, 130);
             st.floatingTexts.push({
               x: p.x, y: p.y - 28,

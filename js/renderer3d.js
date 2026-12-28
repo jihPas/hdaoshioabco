@@ -68,17 +68,17 @@
     c.height = 614;
     const ctx = c.getContext('2d');
 
-    // 银月之庭：明亮清冷银白与幽蓝月光大理石基底
+    // 银月之庭：温润磨砂毛玻璃/雾面月石基底（拉开与亮色掉落物的明度反差）
     const bg = ctx.createRadialGradient(512, 307, 24, 512, 307, 560);
-    bg.addColorStop(0, '#9eb8e2');
-    bg.addColorStop(0.28, '#6e8ec2');
-    bg.addColorStop(0.62, '#415989');
-    bg.addColorStop(1, '#203056');
+    bg.addColorStop(0, '#6a82ad');
+    bg.addColorStop(0.28, '#4a6494');
+    bg.addColorStop(0.62, '#2b3f6b');
+    bg.addColorStop(1, '#182442');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, c.width, c.height);
 
     // 细腻月光石砖纹理
-    ctx.strokeStyle = 'rgba(219, 234, 254, 0.11)';
+    ctx.strokeStyle = 'rgba(219, 234, 254, 0.08)';
     ctx.lineWidth = 1.4;
     const tile = 64;
     for (let x = 0; x <= c.width; x += tile) {
@@ -90,20 +90,35 @@
     for (let ix = 0; ix < Math.ceil(c.width / tile); ix++) {
       for (let iy = 0; iy < Math.ceil(c.height / tile); iy++) {
         if ((ix + iy) % 2 === 0) {
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.035)';
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.025)';
           ctx.fillRect(ix * tile + 2, iy * tile + 2, tile - 4, tile - 4);
         }
       }
     }
 
-    // 中心镜面浅水池（银白与水蓝倒影光泽）
+    // 蜿蜒柔和的幽蓝月光浅溪（低透明柔光，不抢掉落物辨识度）
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 420);
+    ctx.bezierCurveTo(220, 340, 390, 455, 560, 320);
+    ctx.bezierCurveTo(720, 200, 860, 270, c.width, 190);
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.12)';
+    ctx.lineWidth = 54;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.06)';
+    ctx.lineWidth = 22;
+    ctx.stroke();
+    ctx.restore();
+
+    // 中心浅水池（压低高光透明度至 0.15 以下，保留柔和月相质感不刺眼）
     const cx = 512, cy = 307;
     ctx.save();
     ctx.translate(cx, cy);
     const pool = ctx.createRadialGradient(0, 0, 12, 0, 0, 210);
-    pool.addColorStop(0, 'rgba(186, 230, 253, 0.34)');
-    pool.addColorStop(0.55, 'rgba(96, 165, 250, 0.16)');
-    pool.addColorStop(0.88, 'rgba(129, 140, 248, 0.1)');
+    pool.addColorStop(0, 'rgba(186, 230, 253, 0.14)');
+    pool.addColorStop(0.55, 'rgba(96, 165, 250, 0.08)');
+    pool.addColorStop(0.88, 'rgba(129, 140, 248, 0.04)');
     pool.addColorStop(1, 'rgba(129, 140, 248, 0)');
     ctx.fillStyle = pool;
     ctx.beginPath();
@@ -114,8 +129,8 @@
     [262, 224, 164, 96].forEach((r, idx) => {
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(226, 238, 255, 0.56)' : 'rgba(165, 180, 252, 0.32)';
-      ctx.lineWidth = idx === 0 ? 4.2 : 2;
+      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(226, 238, 255, 0.36)' : 'rgba(165, 180, 252, 0.22)';
+      ctx.lineWidth = idx === 0 ? 3.8 : 1.8;
       ctx.stroke();
     });
 
@@ -125,18 +140,18 @@
       ctx.beginPath();
       ctx.moveTo(Math.cos(ang) * 96, Math.sin(ang) * 96);
       ctx.lineTo(Math.cos(ang) * 262, Math.sin(ang) * 262);
-      ctx.strokeStyle = 'rgba(219, 234, 254, 0.18)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(219, 234, 254, 0.13)';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       const mx = Math.cos(ang) * 194;
       const my = Math.sin(ang) * 194;
       ctx.beginPath();
       ctx.arc(mx, my, 9, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(224, 242, 254, 0.45)' : 'rgba(196, 181, 253, 0.38)';
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(224, 242, 254, 0.26)' : 'rgba(196, 181, 253, 0.22)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
     }
 
@@ -145,24 +160,24 @@
     ctx.arc(0, 0, 56, 0.25 * Math.PI, 1.75 * Math.PI);
     ctx.arc(16, 0, 44, 1.65 * Math.PI, 0.35 * Math.PI, true);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.32)';
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.18)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(240, 249, 255, 0.72)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(240, 249, 255, 0.45)';
+    ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.restore();
 
     // 银白霜月边框
-    ctx.strokeStyle = 'rgba(219, 234, 254, 0.78)';
+    ctx.strokeStyle = 'rgba(219, 234, 254, 0.56)';
     ctx.lineWidth = 9;
     ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
-    ctx.strokeStyle = 'rgba(147, 197, 253, 0.45)';
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.32)';
     ctx.lineWidth = 2.5;
     ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 8;
+    tex.generateMipmaps = true;
     return tex;
   }
 
@@ -200,6 +215,22 @@
     g.addColorStop(1.0, 'rgba(8, 10, 26, 0.0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createMagnetRingTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.46)';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.arc(128, 128, 122, 0, Math.PI * 2);
+    ctx.stroke();
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     return tex;
@@ -286,7 +317,7 @@
         antialias: !this.isMobile,
         powerPreference: 'high-performance'
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.35 : 2));
+      this.renderer.setPixelRatio(this.isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.setSize(this.width, this.height, false);
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       // 关闭 ACES 压灰，保持二次元亮色皮肤与裙摆通透饱满
@@ -353,8 +384,9 @@
     }
 
     initArena() {
-      // 银月之庭主石台面（微微带有镜面浅水光泽）
+      // 银月之庭主石台面（温润磨砂毛玻璃/雾面石材质感，消除刺眼反光）
       const floorTex = createArenaFloorTexture();
+      floorTex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
       const floorGeo = new THREE.BoxGeometry(ARENA_W, 1.6, ARENA_H);
       const sideMat = new THREE.MeshStandardMaterial({
         color: 0x3b486b,
@@ -363,8 +395,9 @@
       });
       const topMat = new THREE.MeshStandardMaterial({
         map: floorTex,
-        roughness: 0.28,
-        metalness: 0.24
+        color: 0xc2d1e8,
+        roughness: 0.88,
+        metalness: 0.04
       });
       const floorMesh = new THREE.Mesh(floorGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
       floorMesh.position.y = -0.8;
@@ -426,22 +459,26 @@
         this.scene.add(r);
       });
 
-      // 银月之庭边缘 3D 发光蓝花海（危机/干涉时动态染红！）
+      // 银月之庭边缘 3D 荧光冰蓝喇叭花海（危机/干涉时动态染红！）
       this.silverFlowers = [];
-      this.flowerStemMat = new THREE.MeshStandardMaterial({ color: 0x3b608c, roughness: 0.7 });
-      this.flowerBlueColor = new THREE.Color(0x60a5fa);
+      this.flowerStemGeo = new THREE.CylinderGeometry(0.025, 0.045, 1, 5);
+      this.flowerCupGeo = new THREE.CylinderGeometry(0.36, 0.06, 0.28, 7, 1, true);
+      this.flowerCoreGeo = new THREE.SphereGeometry(0.08, 6, 6);
+      this.flowerStemMat = new THREE.MeshStandardMaterial({ color: 0x3b608c, roughness: 0.72 });
+      this.flowerCoreMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+      this.flowerBlueColor = new THREE.Color(0x38bdf8);
       this.flowerRedColor = new THREE.Color(0xf43f5e);
       this.flowerPetalMat = new THREE.MeshStandardMaterial({
-        color: 0x93c5fd,
-        emissive: 0x3b82f6,
-        emissiveIntensity: 1.15,
-        roughness: 0.25,
+        color: 0x7dd3fc,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 1.05,
+        roughness: 0.3,
         side: THREE.DoubleSide
       });
       this.flowerAlertBlend = 0;
 
       const flowerCoords = [];
-      // 镜头核心视野：围绕中心浅水池外环（半径 6.0 ~ 8.8）种植醒目的发光蓝花海！
+      // 镜头核心视野：围绕中心浅水池外环（半径 6.0 ~ 8.8）种植醒目的荧光喇叭花海！
       for (let i = 0; i < 12; i++) {
         const ang = (i * Math.PI * 2) / 12 + 0.12;
         const r = i % 2 === 0 ? 6.4 : 8.4;
@@ -461,49 +498,122 @@
         this.spawnFlowerCluster(fx, fz, 3 + Math.floor(Math.random() * 2));
       }
 
+      // 花海边缘点缀 8 颗暖白色微光月露光珠（还原实景截图）
+      const dewOrbGeo = new THREE.SphereGeometry(0.22, 12, 10);
+      const dewOrbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde68a, emissiveIntensity: 0.9, roughness: 0.2 });
+      const dewRingGeo = new THREE.TorusGeometry(0.32, 0.03, 6, 20, Math.PI * 1.35);
+      const dewRingMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.72 });
+      const dewCoords = [
+        [-9.8, -6.2], [10.4, -5.8], [-12.5, 4.8], [11.8, 6.4],
+        [-5.2, -11.4], [6.4, -11.8], [-18.2, -1.5], [18.5, 2.2]
+      ];
+      for (const [dx, dz] of dewCoords) {
+        const dg = new THREE.Group();
+        dg.position.set(dx, 0.36, dz);
+        const orb = new THREE.Mesh(dewOrbGeo, dewOrbMat);
+        const r = new THREE.Mesh(dewRingGeo, dewRingMat);
+        r.rotation.set(Math.PI * 0.35, 0.4, -0.5);
+        dg.add(orb, r);
+        this.scene.add(dg);
+      }
+
       // 中心花海柔和月蓝辉光点光源
-      this.flowerGlowLight = new THREE.PointLight(0x60a5fa, 0.95, 22, 1.4);
+      this.flowerGlowLight = new THREE.PointLight(0x60a5fa, 0.85, 22, 1.4);
       this.flowerGlowLight.position.set(0, 1.2, 0);
       this.scene.add(this.flowerGlowLight);
 
-      // 北侧宏伟「银月之庭」弧形古月拱门列柱 + 巨型悬浮虹彩新月环（标题镜头直视背景！）
+      // 北侧实景版「银月之庭」洞窟：虹彩双层新月圣环 + 冰蓝满月光球 + 幽蓝岩壁 + 淡紫发光垂藤
       this.northArchGroup = new THREE.Group();
       this.northArchGroup.position.set(0, 0, -15.4);
-      const archStoneMat = new THREE.MeshStandardMaterial({ color: 0xe2ecff, roughness: 0.42, metalness: 0.16 });
-      const archTrimMat = new THREE.MeshStandardMaterial({ color: 0xc7d8f8, roughness: 0.25, metalness: 0.65 });
-      for (let i = -3; i <= 3; i++) {
-        if (i === 0) continue;
-        const angle = i * 0.28;
-        const px = Math.sin(angle) * 16;
-        const pz = (1 - Math.cos(angle)) * 6.5;
-        const colH = 9.0 - Math.abs(i) * 0.85;
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, colH, 12), archStoneMat);
-        col.position.set(px, colH * 0.5, pz);
-        col.castShadow = true;
-        col.receiveShadow = true;
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.48, 0.45, 12), archTrimMat);
-        cap.position.set(px, colH + 0.15, pz);
-        this.northArchGroup.add(col, cap);
-      }
-      // 巨型悬浮发光新月圣环
+
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x263156, roughness: 0.88, metalness: 0.08 });
+      const pearlRingMat = new THREE.MeshStandardMaterial({
+        color: 0xdbeafe, emissive: 0x60a5fa, emissiveIntensity: 0.65, roughness: 0.22, metalness: 0.35
+      });
+      const innerRingMat = new THREE.MeshStandardMaterial({
+        color: 0xe9d5ff, emissive: 0x818cf8, emissiveIntensity: 0.58, roughness: 0.25, metalness: 0.3
+      });
+
+      // 1) 一整个闭合的珍珠白虹彩大环 + 倾斜内新月环 + 中央冰蓝满月光球 + 底部托瓣 + 哥伦比娅的小弯月床（猫爬架）
       this.grandMoonRing = new THREE.Mesh(
-        new THREE.TorusGeometry(5.6, 0.28, 16, 64, Math.PI * 1.45),
+        new THREE.TorusGeometry(6.2, 0.72, 18, 64),
+        pearlRingMat
+      );
+      this.grandMoonRing.position.set(0, 6.8, -1.6);
+      this.grandMoonRing.rotation.z = Math.PI * 0.8;
+
+      this.grandMoonInner = new THREE.Mesh(
+        new THREE.TorusGeometry(4.4, 0.38, 16, 56, Math.PI * 1.4),
+        innerRingMat
+      );
+      this.grandMoonInner.position.set(0, 6.8, -1.4);
+      this.grandMoonInner.rotation.set(0.25, -0.35, -0.4);
+
+      const moonCore = new THREE.Mesh(
+        new THREE.SphereGeometry(2.65, 28, 24),
+        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.0, roughness: 0.18 })
+      );
+      moonCore.position.set(0, 6.8, -1.6);
+
+      const cradle = new THREE.Mesh(
+        new THREE.TorusGeometry(3.8, 0.42, 10, 32, Math.PI),
+        pearlRingMat
+      );
+      cradle.position.set(0, 2.5, -1.2);
+      cradle.rotation.z = Math.PI;
+
+      // 哥伦比娅的珍珠白小弯月床（红框处常坐/躺的“猫爬架”）
+      const moonBed = new THREE.Mesh(
+        new THREE.TorusGeometry(1.05, 0.16, 10, 28, Math.PI * 1.08),
         new THREE.MeshStandardMaterial({
-          color: 0xe0f2fe,
-          emissive: 0x7dd3fc,
-          emissiveIntensity: 1.35,
-          roughness: 0.15,
-          metalness: 0.4
+          color: 0xf8fafc, emissive: 0xbae6fd, emissiveIntensity: 0.75, roughness: 0.2, metalness: 0.25
         })
       );
-      this.grandMoonRing.position.set(0, 7.6, -1.0);
-      this.grandMoonRing.rotation.z = Math.PI * 0.8;
-      this.grandMoonInner = new THREE.Mesh(
-        new THREE.TorusGeometry(4.2, 0.12, 12, 56),
-        new THREE.MeshBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.78 })
-      );
-      this.grandMoonInner.position.set(0, 7.6, -1.0);
-      this.northArchGroup.add(this.grandMoonRing, this.grandMoonInner);
+      moonBed.position.set(1.6, 2.55, -0.25);
+      moonBed.rotation.z = Math.PI * 0.96;
+      this.northArchGroup.add(this.grandMoonRing, this.grandMoonInner, moonCore, cradle, moonBed);
+
+      // 2) 左右两侧天然幽蓝暗紫洞窟岩壁斜坡 + 低矮发光新月石雕
+      const cliffSpecs = [
+        [-17.5, 4.2, 1.2, 7.5, 11.5, 5.2, 0.25, -0.32],
+        [-12.2, 1.6, 0.8, 5.0, 4.6, 4.2, -0.15, -0.48],
+        [17.5, 4.6, 1.0, 8.2, 12.2, 5.4, -0.22, 0.34],
+        [12.4, 1.8, 0.7, 5.2, 4.8, 4.2, 0.18, 0.50]
+      ];
+      const cliffGeo = new THREE.DodecahedronGeometry(1, 0);
+      for (const [cx, cy, cz, sx, sy, sz, ry, rz] of cliffSpecs) {
+        const rock = new THREE.Mesh(cliffGeo, rockMat);
+        rock.position.set(cx, cy, cz);
+        rock.scale.set(sx, sy, sz);
+        rock.rotation.set(0.12, ry, rz);
+        this.northArchGroup.add(rock);
+      }
+
+      const miniCrescentGeo = new THREE.TorusGeometry(1.15, 0.18, 8, 24, Math.PI * 1.45);
+      for (const [mx, my, mz, rz] of [[-9.8, 1.6, 0.9, 0.9], [9.6, 1.8, 0.5, -0.8]]) {
+        const mc = new THREE.Mesh(miniCrescentGeo, pearlRingMat);
+        mc.position.set(mx, my, mz);
+        mc.rotation.z = rz;
+        this.northArchGroup.add(mc);
+      }
+
+      // 3) 后上方 10 缕淡紫蓝色发光垂藤
+      const vineMat = new THREE.MeshStandardMaterial({
+        color: 0xa5b4fc, emissive: 0x6366f1, emissiveIntensity: 0.45, roughness: 0.6
+      });
+      const vineGeo = new THREE.CylinderGeometry(0.12, 0.03, 1, 5);
+      const vineSpecs = [
+        [-19.5, 11.5, 2.2, 6.2], [-16.2, 12.2, 1.6, 5.0], [-13.5, 12.8, 1.2, 4.2],
+        [-10.4, 13.0, 0.8, 3.6], [-7.6, 13.2, 0.4, 3.2],
+        [7.4, 13.0, 0.5, 3.4], [10.8, 12.8, 0.9, 4.4], [13.8, 12.4, 1.4, 5.2],
+        [16.8, 11.8, 1.9, 6.0], [19.8, 11.2, 2.3, 6.8]
+      ];
+      for (const [vx, vy, vz, vh] of vineSpecs) {
+        const vine = new THREE.Mesh(vineGeo, vineMat);
+        vine.position.set(vx, vy - vh * 0.5, vz);
+        vine.scale.set(1, vh, 1);
+        this.northArchGroup.add(vine);
+      }
       this.scene.add(this.northArchGroup);
 
       // 飘浮月灵微光与蓝银星尘
@@ -526,14 +636,21 @@
       cluster.position.set(cx, 0, cz);
       for (let i = 0; i < count; i++) {
         const ang = (i * Math.PI * 2) / count + Math.random() * 0.6;
-        const dist = 0.25 + Math.random() * 0.55;
-        const h = 0.45 + Math.random() * 0.42;
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, h, 5), this.flowerStemMat);
-        stem.position.set(Math.cos(ang) * dist, h * 0.5, Math.sin(ang) * dist);
-        const bloom = new THREE.Mesh(new THREE.OctahedronGeometry(0.28 + Math.random() * 0.1, 0), this.flowerPetalMat);
-        bloom.scale.set(1.35, 0.75, 1.35);
-        bloom.position.set(stem.position.x, h + 0.1, stem.position.z);
-        cluster.add(stem, bloom);
+        const dist = 0.22 + Math.random() * 0.52;
+        const h = 0.38 + Math.random() * 0.36;
+        const sx = Math.cos(ang) * dist;
+        const sz = Math.sin(ang) * dist;
+        const stem = new THREE.Mesh(this.flowerStemGeo, this.flowerStemMat);
+        stem.scale.set(1, h, 1);
+        stem.position.set(sx, h * 0.5, sz);
+
+        // 柔和敞口荧光冰蓝喇叭花冠 + 亮白花芯
+        const cup = new THREE.Mesh(this.flowerCupGeo, this.flowerPetalMat);
+        cup.position.set(sx, h + 0.08, sz);
+        cup.rotation.set((Math.random() - 0.5) * 0.32, ang, (Math.random() - 0.5) * 0.32);
+        const core = new THREE.Mesh(this.flowerCoreGeo, this.flowerCoreMat);
+        core.position.set(sx, h + 0.06, sz);
+        cluster.add(stem, cup, core);
       }
       this.scene.add(cluster);
       this.silverFlowers.push(cluster);
@@ -542,10 +659,10 @@
     syncObstacles(obstacles) {
       if (this.clockworkPillars) return;
       this.clockworkPillars = [];
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.48, metalness: 0.14 });
-      const baseMat = new THREE.MeshStandardMaterial({ color: 0x47557a, roughness: 0.62, metalness: 0.18 });
-      const ringMat = new THREE.MeshStandardMaterial({ color: 0xc4b5fd, emissive: 0x6366f1, emissiveIntensity: 0.55, roughness: 0.22, metalness: 0.6 });
-      const coreMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x60a5fa, emissiveIntensity: 1.2, roughness: 0.12 });
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4875, roughness: 0.78, metalness: 0.14 });
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x263156, roughness: 0.86, metalness: 0.1 });
+      const ringMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x60a5fa, emissiveIntensity: 0.72, roughness: 0.22, metalness: 0.45 });
+      const coreMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde68a, emissiveIntensity: 1.15, roughness: 0.15 });
 
       for (const obs of obstacles) {
         const p3 = worldTo3D(obs.x, obs.y);
@@ -761,22 +878,39 @@
         return;
       }
 
-      // 将 PMX 内可能存在的 Windows 反斜杠统一转为正斜杠
-      const manager = new THREE.LoadingManager();
-      manager.setURLModifier((url) => url.replace(/\\/g, '/').replace(/%5C/gi, '/'));
-      const loader = new THREE.MMDLoader(manager);
-
+      // 为每位角色创建独立 LoadingManager，精准监听该模型全部贴图加载完成后再一次性显示（杜绝黑模闪现）
       ['sandrone', 'columbina'].forEach((id) => {
         const cfg = MODEL_MANIFEST[id];
         const safeUrl = encodeURI(cfg.pmx);
+        const manager = new THREE.LoadingManager();
+        const tracker = { texturesLoaded: false, reveal: null, loadedItems: 0, totalItems: 0 };
+
+        // 将 PMX 内可能存在的 Windows 反斜杠统一转为正斜杠
+        manager.setURLModifier((url) => url.replace(/\\/g, '/').replace(/%5C/gi, '/'));
+        manager.onProgress = (_url, loaded, total) => {
+          tracker.loadedItems = loaded;
+          tracker.totalItems = total;
+          if (this.loadStatus[id].state === 'loading' && total > 0) {
+            const texPct = Math.round((loaded / total) * 100);
+            this.loadStatus[id].pct = Math.max(this.loadStatus[id].pct, Math.min(99, texPct));
+            this.loadStatus[id].decoding = true;
+            this.notifyProgress();
+          }
+        };
+        manager.onLoad = () => {
+          tracker.texturesLoaded = true;
+          if (tracker.reveal) tracker.reveal();
+        };
+
+        const loader = new THREE.MMDLoader(manager);
         loader.load(
           safeUrl,
           (mesh) => {
-            this.attachPMXModel(id, mesh, cfg);
+            this.attachPMXModel(id, mesh, cfg, tracker);
           },
           (xhr) => {
             if (xhr.lengthComputable && xhr.total > 0) {
-              this.loadStatus[id].pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+              this.loadStatus[id].pct = Math.min(82, Math.round((xhr.loaded / xhr.total) * 82));
               this.notifyProgress();
             }
           },
@@ -788,6 +922,83 @@
           }
         );
       });
+
+      // 异步预加载桑多涅专属奖励道具：真实官方 凳子.pmx (Marionette_Chair)
+      const benchPath = MODEL_MANIFEST.sandrone && MODEL_MANIFEST.sandrone.benchPmx;
+      if (benchPath) {
+        const benchManager = new THREE.LoadingManager();
+        benchManager.setURLModifier((url) => url.replace(/\\/g, '/').replace(/%5C/gi, '/'));
+        const benchLoader = new THREE.MMDLoader(benchManager);
+        benchLoader.load(
+          encodeURI(benchPath),
+          (mesh) => this.attachSandroneBench(mesh),
+          undefined,
+          (err) => console.warn('[3D] 预加载 凳子.pmx 失败:', err)
+        );
+      }
+    }
+
+    attachSandroneBench(mesh) {
+      const sandActor = this.actors.sandrone;
+      if (!sandActor || !sandActor.benchGroup) return;
+
+      // 按与桑多涅相同的官方比例缩放 (3.35 / 20.40 ≈ 0.1642)
+      const benchScale = MODEL_MANIFEST.sandrone.targetHeight / 20.40;
+      mesh.scale.setScalar(benchScale);
+      // 底部尖端悬浮离地 ~0.33m，绯红丝绒坐垫顶面在 y≈1.27m 恰好承托坐姿臀部
+      mesh.position.y = 0.80;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+
+      const maxAniso = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+      const rimColor = new THREE.Color(0x9be7ff);
+      const origMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const stdMats = origMats.map((orig) => {
+        if (!orig) return orig;
+        const tex = orig.map || null;
+        if (tex) {
+          tex.encoding = THREE.sRGBEncoding;
+          tex.anisotropy = maxAniso;
+          tex.generateMipmaps = true;
+        }
+        const std = new THREE.MeshStandardMaterial({
+          name: orig.name || '',
+          map: tex,
+          color: 0xffffff,
+          roughness: 0.45,
+          metalness: 0.25,
+          side: THREE.DoubleSide
+        });
+        std.onBeforeCompile = (shader) => {
+          shader.uniforms.uRimColor = { value: rimColor };
+          shader.uniforms.uRimStrength = { value: 0.36 };
+          shader.fragmentShader =
+            'uniform vec3 uRimColor;\nuniform float uRimStrength;\n' +
+            shader.fragmentShader.replace(
+              '#include <dithering_fragment>',
+              `float _rimDot = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+               float _rimPow = pow(1.0 - _rimDot, 2.4);
+               gl_FragColor.rgb += uRimColor * _rimPow * uRimStrength;
+               #include <dithering_fragment>`
+            );
+        };
+        std.customProgramCacheKey = () => 'silvermoon-bench-rim';
+        return std;
+      });
+      mesh.material = Array.isArray(mesh.material) ? stdMats : stdMats[0];
+
+      const benchBones = {};
+      if (mesh.skeleton && mesh.skeleton.bones) {
+        for (const b of mesh.skeleton.bones) {
+          if (b.name === 'Bone_GearAll01_M' || b.name === 'Bone_GearA01_L' || b.name === 'Bone_GearA01_R') {
+            benchBones[b.name] = { bone: b, baseQuat: b.quaternion.clone() };
+          }
+        }
+      }
+      sandActor.benchMesh = mesh;
+      sandActor.benchBones = benchBones;
+      sandActor.benchGroup.add(mesh);
     }
 
     createActorContainer(id) {
@@ -805,6 +1016,25 @@
       baseRing.rotation.x = -Math.PI * 0.5;
       baseRing.position.y = 0.045;
       root.add(baseRing);
+
+      // 桑多涅专属：极淡虚线磁铁拾取环（视觉对齐脚底环外扩 3m ≈ 4.05 3D 单位）
+      let magnetRing = null;
+      if (id === 'sandrone') {
+        const magnetTex = createMagnetRingTexture();
+        magnetRing = new THREE.Mesh(
+          new THREE.PlaneGeometry(8.5, 8.5),
+          new THREE.MeshBasicMaterial({
+            map: magnetTex,
+            transparent: true,
+            opacity: 0.45,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          })
+        );
+        magnetRing.rotation.x = -Math.PI * 0.5;
+        magnetRing.position.y = 0.04;
+        root.add(magnetRing);
+      }
 
       // 扎实的径向渐变深色接触阴影，消除“飘在地上”的塑料感
       if (!this.contactShadowTex) this.contactShadowTex = createContactShadowTexture();
@@ -827,20 +1057,81 @@
       standeeGroup.add(plane);
       root.add(standeeGroup);
 
+      // 桑多涅专属：奖励时间「发条浮环（凳子.pmx）」容器 + 实机斜向星轨 + 金色剩余时间弧条
+      let benchGroup = null;
+      let benchOrbit = null;
+      let benchGauge = null;
+      if (id === 'sandrone') {
+        benchGroup = new THREE.Group();
+        benchGroup.visible = false;
+
+        // 1) 斜向青蓝双线星轨光环 + 3 颗绕轨亮白星点（还原实机图一 & 图二）
+        benchOrbit = new THREE.Group();
+        benchOrbit.position.y = 1.65;
+        benchOrbit.rotation.set(0.45, 0.12, -0.58);
+        const orbitRing1 = new THREE.Mesh(
+          new THREE.TorusGeometry(1.42, 0.022, 8, 64),
+          new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        const orbitRing2 = new THREE.Mesh(
+          new THREE.TorusGeometry(1.50, 0.013, 8, 64),
+          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        benchOrbit.add(orbitRing1, orbitRing2);
+        const starGeo = new THREE.SphereGeometry(0.065, 10, 10);
+        const starMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+        for (let i = 0; i < 3; i++) {
+          const ang = (i * Math.PI * 2) / 3;
+          const star = new THREE.Mesh(starGeo, starMat);
+          star.position.set(Math.cos(ang) * 1.42, Math.sin(ang) * 1.42, 0);
+          benchOrbit.add(star);
+        }
+        benchGroup.add(benchOrbit);
+
+        // 2) 右侧弯曲金色弧形剩余时间条（还原实机耐力弧条，12 段实时递减）
+        benchGauge = [];
+        const gaugeCount = 12;
+        const segGeo = new THREE.BoxGeometry(0.055, 0.13, 0.045);
+        for (let i = 0; i < gaugeCount; i++) {
+          const frac = i / (gaugeCount - 1);
+          const ang = -0.62 + frac * 1.24;
+          const segMat = new THREE.MeshBasicMaterial({
+            color: i < 3 ? 0xf59e0b : 0xfde047,
+            transparent: true,
+            opacity: 0.92,
+            depthWrite: false
+          });
+          const seg = new THREE.Mesh(segGeo, segMat);
+          seg.position.set(Math.cos(ang) * 1.38, 1.55 + Math.sin(ang) * 1.02, 0.18);
+          seg.rotation.z = ang * 0.72;
+          benchGroup.add(seg);
+          benchGauge.push(seg);
+        }
+        root.add(benchGroup);
+      }
+
       return {
         id,
         root,
         baseRing,
+        magnetRing,
         shadowDisk,
         standeeGroup,
+        benchGroup,
+        benchOrbit,
+        benchGauge,
+        benchMesh: null,
+        benchBones: {},
+        benchGearAngle: 0,
         modelWrap: null,
         pmxMesh: null,
+        isRevealed: false,
         bones: {},
         facingAngle: id === 'sandrone' ? Math.PI * 0.5 : -Math.PI * 0.5
       };
     }
 
-    attachPMXModel(id, mesh, cfg) {
+    attachPMXModel(id, mesh, cfg, tracker) {
       const actor = this.actors[id];
       if (!actor) return;
 
@@ -855,6 +1146,11 @@
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
 
+      // 限制各向异性过滤 <= 4，保留 mipmap 轻量化采样
+      const maxAniso = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+      const texSlots = ['map', 'gradientMap', 'toonMap', 'normalMap', 'emissiveMap', 'specularMap', 'alphaMap', 'roughnessMap', 'metalnessMap', 'envMap'];
+      const uniqueTextures = new Set();
+
       // 方案 A：升级为 MeshStandardMaterial + Fresnel 冷白/浅蓝边缘光，拉开立体光影层次
       const rimColor = id === 'sandrone' ? new THREE.Color(0xcceeff) : new THREE.Color(0xe5d4ff);
       const origMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -864,6 +1160,15 @@
         const isCutout = Boolean(orig.transparent || opacity < 0.999);
         const tex = orig.map || null;
         if (tex) tex.encoding = THREE.sRGBEncoding;
+
+        for (const slot of texSlots) {
+          const t = orig[slot];
+          if (t && t.isTexture) {
+            t.anisotropy = maxAniso;
+            t.generateMipmaps = true;
+            uniqueTextures.add(t);
+          }
+        }
 
         const baseColor = (orig.color && orig.color.isColor)
           ? orig.color.clone()
@@ -901,7 +1206,6 @@
             );
         };
         std.customProgramCacheKey = () => `silvermoon-rim-${id}`;
-        std.needsUpdate = true;
         return std;
       });
       mesh.material = Array.isArray(mesh.material) ? stdMats : stdMats[0];
@@ -923,19 +1227,58 @@
       const wrap = new THREE.Group();
       wrap.add(mesh);
       wrap.position.y = cfg.yOffset;
+      // 延迟显示：先隐藏 3D 模型、保留立牌顶住，等贴图全部加载解码完毕后一次性切换
+      wrap.visible = false;
+      actor.isRevealed = false;
       actor.modelWrap = wrap;
-
-      // 隐藏占位立牌，展示官方 3D PMX 模型！
-      actor.standeeGroup.visible = false;
       actor.root.add(wrap);
 
       // 立即摆一次自然待机姿势（首帧 instant=true），绝不出现 T-Pose / A-Pose 僵直
       this.applyProceduralPose(actor, cfg.mode, 0, 0, false, false, false, 0.016, true);
 
-      this.loadStatus[id].state = 'ready';
-      this.loadStatus[id].pct = 100;
-      this.loadStatus[id].isPMX = true;
-      this.notifyProgress();
+      // 贴图解码 + GPU 着色器预编译 + 一次性显示
+      let revealed = false;
+      let fallbackTimer = null;
+      const revealModel = () => {
+        if (revealed) return;
+        revealed = true;
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+        const decodeTasks = [];
+        for (const t of uniqueTextures) {
+          const img = t.image;
+          if (img && typeof img.decode === 'function' && img.complete && img.naturalWidth > 0) {
+            decodeTasks.push(img.decode().catch(() => {}));
+          }
+        }
+        Promise.all(decodeTasks).then(() => {
+          wrap.visible = true;
+          actor.isRevealed = true;
+          // 提前编译着色器，消除首帧出现与奔跑时的编译卡顿
+          try {
+            this.renderer.compile(this.scene, this.camera);
+          } catch (_e) {}
+          actor.standeeGroup.visible = false;
+          this.loadStatus[id].state = 'ready';
+          this.loadStatus[id].pct = 100;
+          this.loadStatus[id].isPMX = true;
+          this.loadStatus[id].decoding = false;
+          this.notifyProgress();
+        });
+      };
+
+      if (!tracker || tracker.texturesLoaded) {
+        revealModel();
+      } else {
+        tracker.reveal = revealModel;
+        this.loadStatus[id].pct = Math.max(this.loadStatus[id].pct, 85);
+        this.loadStatus[id].decoding = true;
+        this.notifyProgress();
+        // 极端网络超时兜底，避免永久停留在立牌状态
+        fallbackTimer = setTimeout(revealModel, 18000);
+      }
     }
 
     setBoneEuler(actor, name, rx, ry, rz, alpha = 1.0) {
@@ -980,7 +1323,7 @@
      * - 腿/臂 rotation.x < 0 向前摆(+Z)；ひざD rotation.x > 0 向后屈膝(-Z)
      * - 上半身 rotation.x > 0 向前倾(+Z)
      */
-    applyProceduralPose(actor, mode, moveRatio, phase, isDashing, isStunned, isChanneling, dt = 0.016, instant = false) {
+    applyProceduralPose(actor, mode, moveRatio, phase, isDashing, isStunned, isChanneling, dt = 0.016, instant = false, isRiding = false) {
       if (!actor.pmxMesh) return;
       const t = this.time;
       const a = instant ? 1.0 : (1 - Math.exp(-(isDashing ? 22 : 16) * dt));
@@ -989,7 +1332,26 @@
       if (mode === 'run') {
         // 桑多涅：符合人体力学的自然跑步（后蹬滞后屈膝 + 手肘绕 Y 轴前屈！）
         const breath = Math.sin(t * 2.4) * 0.032;
-        if (isDashing) {
+        if (isRiding) {
+          // 统一使用实机图一优雅坐姿（左手轻托下巴、右手轻搭膝上、双腿并拢微前伸绷脚尖）
+          this.setBoneOffsetY(actor, 'センター', 0, posA);
+          this.setBoneOffsetY(actor, 'グルーブ', -3.50 + Math.sin(t * 3.0) * 0.22, posA);
+          this.setBoneEuler(actor, '下半身', 0.04, 0.24, 0, a);
+          this.setBoneEuler(actor, '上半身', -0.04 + breath * 0.35, -0.18, 0, a);
+          this.setBoneEuler(actor, '上半身2', -0.02, -0.06, 0, a);
+          this.setBoneEuler(actor, '首', 0.02, -0.04, 0.05, a);
+          this.setBoneEuler(actor, '頭', 0.02, -0.08, 0.08, a);
+          this.setBoneEuler(actor, '左腕', -0.88, 0.22, -0.35, a);
+          this.setBoneEuler(actor, '右腕', -0.42, -0.18, 0.58, a);
+          this.setBoneEuler(actor, '左ひじ', 0, -1.75, 0, a);
+          this.setBoneEuler(actor, '右ひじ', 0, 0.72, 0, a);
+          this.setLegEuler(actor, '左', '足', -1.12, 0.08, 0.08, a);
+          this.setLegEuler(actor, '右', '足', -1.02, -0.06, -0.06, a);
+          this.setLegEuler(actor, '左', 'ひざ', 0.94, 0, 0, a);
+          this.setLegEuler(actor, '右', 'ひざ', 1.04, 0, 0, a);
+          this.setLegEuler(actor, '左', '足首', 0.44, 0, 0, a);
+          this.setLegEuler(actor, '右', '足首', 0.44, 0, 0, a);
+        } else if (isDashing) {
           this.setBoneOffsetY(actor, 'センター', 0.14, posA);
           this.setBoneOffsetY(actor, 'グルーブ', 0.28, posA);
           this.setBoneEuler(actor, '下半身', 0.12, 0, 0, a);
@@ -1141,10 +1503,13 @@
         }
       } else {
         const pct = Math.round((s.pct + c.pct) * 0.5);
+        const decodingAny = Boolean(s.decoding || c.decoding);
         this.onLoadStatus({
           done: false,
           pmx: false,
-          text: `正在加载官方 3D 模型… ${pct}%（桑多涅 ${s.pct}% / 哥伦比娅 ${c.pct}%）`
+          text: decodingAny
+            ? `正在加载与解码 3D 贴图… ${pct}%（桑多涅 ${s.pct}% / 哥伦比娅 ${c.pct}%）`
+            : `正在加载官方 3D 模型… ${pct}%（桑多涅 ${s.pct}% / 哥伦比娅 ${c.pct}%）`
         });
       }
     }
@@ -1157,7 +1522,7 @@
       this.renderer.setSize(this.width, this.height, false);
 
       if (this.overlayCanvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.35 : 2);
+        const dpr = this.isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
         this.overlayCanvas.width = Math.floor(this.width * dpr);
         this.overlayCanvas.height = Math.floor(this.height * dpr);
         this.overlayCanvas.style.width = `${this.width}px`;
@@ -1194,9 +1559,39 @@
       for (const item of pickups) {
         if (!item._id) item._id = this.nextEntityId++;
         aliveIds.add(item._id);
-        let mesh = this.pickupMeshes.get(item._id);
-        if (!mesh) {
-          mesh = new THREE.Group();
+        let holder = this.pickupMeshes.get(item._id);
+        if (!holder) {
+          holder = new THREE.Group();
+          if (!this.contactShadowTex) this.contactShadowTex = createContactShadowTexture();
+
+          // 贴地深色接触投影，在磨砂地板上凸显掉落物立体感
+          const groundShadow = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.5, 1.5),
+            new THREE.MeshBasicMaterial({ map: this.contactShadowTex, transparent: true, opacity: 0.72, depthWrite: false })
+          );
+          groundShadow.rotation.x = -Math.PI * 0.5;
+          groundShadow.position.y = 0.045;
+          holder.add(groundShadow);
+
+          // 贴地浅色呼吸底圈，任何角度一眼看清掉落物位置
+          const ringColor = item.kind === 'cleanse' ? 0x7dd3fc : (item.kind === 'bench' ? 0xfbbf24 : 0xfde68a);
+          const groundRingMat = new THREE.MeshBasicMaterial({
+            color: ringColor,
+            transparent: true,
+            opacity: item.kind === 'bench' ? 0.82 : 0.65,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          });
+          const groundRing = new THREE.Mesh(
+            new THREE.RingGeometry(item.kind === 'bench' ? 0.72 : 0.62, item.kind === 'bench' ? 0.92 : 0.78, 28),
+            groundRingMat
+          );
+          groundRing.rotation.x = -Math.PI * 0.5;
+          groundRing.position.y = 0.055;
+          holder.add(groundRing);
+
+          const visual = new THREE.Group();
           if (item.kind === 'cleanse') {
             const bell = new THREE.Mesh(
               new THREE.ConeGeometry(0.46, 0.72, 12),
@@ -1208,7 +1603,25 @@
             );
             ring.rotation.x = Math.PI * 0.5;
             ring.position.y = -0.35;
-            mesh.add(bell, ring);
+            visual.add(bell, ring);
+          } else if (item.kind === 'bench') {
+            // 迷你「发条浮环」奖励道具：绯红丝绒中心宝石 + 两侧香槟金半环弧 + 青蓝发光圈
+            const cushion = new THREE.Mesh(
+              new THREE.SphereGeometry(0.32, 16, 12),
+              new THREE.MeshStandardMaterial({ color: 0x9b111e, emissive: 0x450a0a, emissiveIntensity: 0.5, roughness: 0.5, metalness: 0.1 })
+            );
+            cushion.scale.set(1, 0.62, 1);
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xe7d2aa, emissive: 0xb45309, emissiveIntensity: 0.35, metalness: 0.8, roughness: 0.28 });
+            const arcL = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.065, 8, 20, Math.PI * 0.7), goldMat);
+            arcL.rotation.set(Math.PI * 0.5, 0, Math.PI * 0.65);
+            const arcR = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.065, 8, 20, Math.PI * 0.7), goldMat);
+            arcR.rotation.set(Math.PI * 0.5, 0, -Math.PI * 0.35);
+            const halo = new THREE.Mesh(
+              new THREE.TorusGeometry(0.52, 0.025, 8, 32),
+              new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
+            );
+            halo.rotation.x = Math.PI * 0.35;
+            visual.add(cushion, arcL, arcR, halo);
           } else {
             const gMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xd97706, emissiveIntensity: 0.75, metalness: 0.85, roughness: 0.22 });
             const rim = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.12, 8, 16), gMat);
@@ -1219,14 +1632,22 @@
               tooth.rotation.z = ang;
               rim.add(tooth);
             }
-            mesh.add(rim);
+            visual.add(rim);
           }
-          this.pickupGroup.add(mesh);
-          this.pickupMeshes.set(item._id, mesh);
+          holder.add(visual);
+          holder.userData = { visual, groundRing, groundRingMat };
+          this.pickupGroup.add(holder);
+          this.pickupMeshes.set(item._id, holder);
         }
         const p3 = worldTo3D(item.x, item.y);
-        mesh.position.set(p3.x, 1.05 + Math.sin(this.time * 3.5 + item.phase) * 0.22, p3.z);
-        mesh.rotation.y = this.time * 2.1 + item.phase;
+        const pulse = Math.sin(this.time * 4.2 + item.phase);
+        holder.position.set(p3.x, 0, p3.z);
+        const { visual, groundRing, groundRingMat } = holder.userData;
+        visual.position.y = 1.05 + Math.sin(this.time * 3.5 + item.phase) * 0.22;
+        visual.rotation.y = this.time * 2.1 + item.phase;
+        const ringScale = 1.0 + pulse * 0.12;
+        groundRing.scale.set(ringScale, ringScale, 1);
+        groundRingMat.opacity = 0.5 + pulse * 0.22;
       }
 
       for (const [id, mesh] of this.pickupMeshes.entries()) {
@@ -1475,13 +1896,46 @@
         }
         if (sandActor.modelWrap) {
           sandActor.modelWrap.rotation.y = sandActor.facingAngle;
-          // 受击无敌闪烁反馈
-          sandActor.modelWrap.visible = !(p.invulnTimer > 0 && Math.floor(this.time * 16) % 2 === 0);
+          // 仅在贴图解码完毕后才允许切换可见与受击无敌闪烁，杜绝黑模闪现
+          if (sandActor.isRevealed) {
+            sandActor.modelWrap.visible = !(p.invulnTimer > 0 && Math.floor(this.time * 16) % 2 === 0);
+          }
         }
         if (sandActor.standeeGroup.visible) {
           sandActor.standeeGroup.rotation.y = Math.atan2(this.camera.position.x - p3.x, this.camera.position.z - p3.z);
         }
-        sandActor.baseRing.rotation.z = -this.time * 0.9;
+        const isRiding = (p.benchTimer || 0) > 0;
+        sandActor.baseRing.rotation.z = -this.time * (isRiding ? 2.1 : 0.9);
+        if (sandActor.magnetRing) sandActor.magnetRing.rotation.z += dt * 0.22;
+
+        // 驱动「发条浮环（凳子.pmx）」显隐、旋转、斜向星轨与右侧金色剩余时间弧条
+        if (sandActor.benchGroup) {
+          const showBench = isRiding && sandActor.isRevealed;
+          sandActor.benchGroup.visible = showBench;
+          if (showBench) {
+            sandActor.benchGroup.rotation.y = sandActor.facingAngle;
+            sandActor.benchGroup.position.y = Math.sin(this.time * 3.2) * 0.06;
+            const dashBoost = p.dashActive ? 1 : 0;
+            sandActor.benchGearAngle += dt * (dashBoost ? 6.5 : 1.5);
+            if (sandActor.benchBones && sandActor.benchBones.Bone_GearAll01_M) {
+              const gBone = sandActor.benchBones.Bone_GearAll01_M;
+              this.tmpEuler.set(0, sandActor.benchGearAngle, 0, 'YXZ');
+              this.tmpQuat.setFromEuler(this.tmpEuler);
+              gBone.bone.quaternion.copy(gBone.baseQuat).multiply(this.tmpQuat);
+            }
+            if (sandActor.benchOrbit) {
+              sandActor.benchOrbit.rotation.y += dt * (dashBoost ? 4.8 : 1.4);
+            }
+            if (sandActor.benchGauge) {
+              const ratio = Math.max(0, Math.min(1, p.benchTimer / (p.benchMaxDuration || 8.0)));
+              const activeCount = Math.ceil(ratio * sandActor.benchGauge.length);
+              for (let i = 0; i < sandActor.benchGauge.length; i++) {
+                sandActor.benchGauge[i].visible = i < activeCount;
+              }
+            }
+          }
+        }
+
         this.applyProceduralPose(
           sandActor, 'run',
           Math.min(1, speedMag / 260),
@@ -1490,7 +1944,8 @@
           false,
           false,
           dt,
-          false
+          false,
+          isRiding
         );
       }
 

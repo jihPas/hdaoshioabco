@@ -1033,3 +1033,39 @@ body.is-touch-device .model-status-pill.ready {
 .mobile-controls.layout-editing .touch-btn.dragging {
   cursor: grabbing;
 }
+
+/* 全局极简版本角标（v4.4） */
+.version-watermark {
+  position: fixed;
+  right: 12px;
+  bottom: 8px;
+  z-index: 60;
+  pointer-events: none;
+  user-select: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(203, 213, 225, 0.52);
+  text-shadow: 0 1px 3px rgba(6, 10, 24, 0.85);
+}
+
+/* 触屏端局内避让右下角冲刺/技能键，自动移至底部正中 */
+body.is-touch-device.mobile-controls-active .version-watermark,
+body.is-touch-device:has(#mobile-controls:not(.hidden)) .version-watermark {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: 6px;
+  opacity: 0.42;
+}
+
+@media (pointer: coarse) {
+  body.mobile-controls-active .version-watermark,
+  body:has(#mobile-controls:not(.hidden)) .version-watermark {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: 6px;
+    opacity: 0.42;
+  }
+}

@@ -1,6 +1,6 @@
 /**
- * 《发条与银月之庭 v4.3》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
- * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在哈迪斯 3D 俯视角神殿中的体验。
+ * 《发条与银月之庭 v4.4》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
  */
@@ -791,6 +791,7 @@
       if (!this.dom.mobileControls) return;
       const show = this.mode === 'playing' || this.layoutEditing;
       this.dom.mobileControls.classList.toggle('hidden', !show);
+      if (document.body) document.body.classList.toggle('mobile-controls-active', show);
       if (!show) this.resetJoystick();
     }
 
@@ -972,7 +973,7 @@
           facingX: 1, facingY: 0,
           hp: 3, maxHp: 3, invulnTimer: 0, dashCooldown: 0, dashMaxCooldown: 2.2,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
-          speedBoostTimer: 0, crystalSlowTimer: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, gearCharges: 0, inPolarDomain: false,
+          speedBoostTimer: 0, crystalSlowTimer: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, spiritImmuneTimer: 0, gearCharges: 0, inPolarDomain: false,
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
@@ -984,16 +985,16 @@
           {
             _id: this.nextSpiritId++, kind: 'kuuhenki',
             x: 770 + Math.cos(0.4) * 59, y: 560 + Math.sin(0.4) * 59, vx: 0, vy: 0, radius: 16,
-            detectRadius: 3.0 * PIXELS_PER_METER,
+            detectRadius: 3.0 * PIXELS_PER_METER, moveSpeed: 182, slowFactor: 0.78, slowDuration: 2.5,
             anchorX: 770, anchorY: 560, patrolRadius: 59, patrolAngle: 0.4, patrolSpeed: 1.85, orbitDir: 1,
-            state: 'patrol', phase: 0.3
+            state: 'patrol', idleTimer: 0, phase: 0.3
           },
           {
             _id: this.nextSpiritId++, kind: 'luonnotar',
             x: 1390 + Math.cos(2.2) * 71, y: 555 + Math.sin(2.2) * 71, vx: 0, vy: 0, radius: 20,
-            detectRadius: 3.6 * PIXELS_PER_METER,
+            detectRadius: 3.6 * PIXELS_PER_METER, moveSpeed: 202, slowFactor: 0.70, slowDuration: 3.0,
             anchorX: 1390, anchorY: 555, patrolRadius: 71, patrolAngle: 2.2, patrolSpeed: 1.65, orbitDir: -1,
-            state: 'patrol', phase: 1.7
+            state: 'patrol', idleTimer: 0, phase: 1.7
           }
         ],
         beams: [],
@@ -1037,7 +1038,7 @@
           facingX: 1, facingY: 0,
           hp: maxHp, maxHp, invulnTimer: 0.8, dashCooldown: 0, dashMaxCooldown: charCfg.dashCooldown,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
-          speedBoostTimer: 0, crystalSlowTimer: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, gearCharges: 0, inPolarDomain: false,
+          speedBoostTimer: 0, crystalSlowTimer: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, spiritImmuneTimer: 0, gearCharges: 0, inPolarDomain: false,
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
@@ -1047,22 +1048,7 @@
         },
         polarDomain: null,
         crystalTraps: [],
-        moonSpirits: [
-          {
-            _id: this.nextSpiritId++, kind: 'kuuhenki',
-            x: 770 + Math.cos(0.4) * 59, y: 560 + Math.sin(0.4) * 59, vx: 0, vy: 0, radius: 16,
-            detectRadius: 3.0 * PIXELS_PER_METER,
-            anchorX: 770, anchorY: 560, patrolRadius: 59, patrolAngle: 0.4, patrolSpeed: 1.85, orbitDir: 1,
-            state: 'patrol', phase: 0.3
-          },
-          {
-            _id: this.nextSpiritId++, kind: 'luonnotar',
-            x: 1390 + Math.cos(2.2) * 71, y: 555 + Math.sin(2.2) * 71, vx: 0, vy: 0, radius: 20,
-            detectRadius: 3.6 * PIXELS_PER_METER,
-            anchorX: 1390, anchorY: 555, patrolRadius: 71, patrolAngle: 2.2, patrolSpeed: 1.65, orbitDir: -1,
-            state: 'patrol', phase: 1.7
-          }
-        ],
+        moonSpirits: [],
         spiritSummonTimer: spiritRule.firstDelay,
         spiritSummonCount: 0,
         spiritRemarkCooldown: 0,
@@ -1334,6 +1320,7 @@
         p.spiritSlowTimer = Math.max(0, p.spiritSlowTimer - dt);
         if (p.spiritSlowTimer <= 0) p.spiritSlowFactor = 1.0;
       }
+      if (p.spiritImmuneTimer > 0) p.spiritImmuneTimer = Math.max(0, p.spiritImmuneTimer - dt);
       if (p.benchTimer > 0) p.benchTimer = Math.max(0, p.benchTimer - dt);
 
       let ix = 0, iy = 0;
@@ -2147,6 +2134,17 @@
 
       for (let i = st.moonSpirits.length - 1; i >= 0; i--) {
         const sp = st.moonSpirits[i];
+        const isLuon = sp.kind === 'luonnotar';
+        // 兜底补齐缺失字段，杜绝坐标或计时器出现 NaN
+        if (!Number.isFinite(sp.moveSpeed) || sp.moveSpeed <= 0) sp.moveSpeed = isLuon ? 202 : 182;
+        if (!Number.isFinite(sp.slowFactor) || sp.slowFactor <= 0) sp.slowFactor = isLuon ? 0.70 : 0.78;
+        if (!Number.isFinite(sp.slowDuration) || sp.slowDuration <= 0) sp.slowDuration = isLuon ? 3.0 : 2.5;
+        if (!Number.isFinite(sp.idleTimer)) sp.idleTimer = 0;
+        if (!Number.isFinite(sp.chaseTimer)) sp.chaseTimer = 0;
+        if (!Number.isFinite(sp.chaseLimit) || sp.chaseLimit <= 0) sp.chaseLimit = 6.0;
+        if (!Number.isFinite(sp.patrolAngle)) sp.patrolAngle = 0;
+        if (!Number.isFinite(sp.patrolSpeed)) sp.patrolSpeed = isLuon ? 1.65 : 1.90;
+        if (!Number.isFinite(sp.patrolRadius)) sp.patrolRadius = (sp.detectRadius || (isLuon ? 108 : 90)) * 0.66;
 
         // 极星辉域覆盖时将巡游/追击中的月灵震飞切入放弃摇摆状态
         if (st.polarDomain && (sp.state === 'patrol' || sp.state === 'chase')) {
@@ -2178,6 +2176,8 @@
             sp.idleTimer = 0;
             sp.chaseTimer = 0;
             sp.chaseLimit = 5.0 + Math.random() * 3.0;
+            // 碰圈后给予桑多涅 1.0 秒月灵减速免疫，但月灵照常持续追击
+            p.spiritImmuneTimer = Math.max(p.spiritImmuneTimer || 0, 1.0);
             st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 8, maxR: sp.detectRadius * 0.75, speed: 210, color: '#f9a8d4' });
           } else if (sp.idleTimer >= 15.0) {
             this.enterSpiritVanish(sp);
@@ -2222,18 +2222,40 @@
           sp.y += sp.vy * dt;
           this.resolveArenaAndObstacles(sp);
 
-          // 接触判定（只减速不扣血；冲刺无敌帧直接穿过；悬浮机关直接震飞）
+          let rawDist = Math.hypot(sp.x - p.x, sp.y - p.y);
+          // 1 秒免疫期内防止月灵完全钻进桑多涅躯干中心导致距离归零
+          if ((p.spiritImmuneTimer || 0) > 0) {
+            const minSep = p.radius + sp.radius * 0.55;
+            if (rawDist < minSep) {
+              const sepAng = rawDist > 0.5
+                ? Math.atan2(sp.y - p.y, sp.x - p.x)
+                : Math.atan2(-(p.facingY || 0), -(p.facingX || 1));
+              sp.x = p.x + Math.cos(sepAng) * minSep;
+              sp.y = p.y + Math.sin(sepAng) * minSep;
+              this.resolveArenaAndObstacles(sp);
+              rawDist = Math.hypot(sp.x - p.x, sp.y - p.y);
+            }
+          }
+
+          // 接触判定（只减速不扣血；冲刺无敌帧直接穿过；悬浮机关直接震飞；1s 免疫期内照常追击不减速不弹开）
           const hitDist = p.radius + sp.radius + 2;
-          if (pDist <= hitDist && !p.dashActive) {
+          if (rawDist <= hitDist && !p.dashActive) {
             if (p.benchTimer > 0) {
               this.knockSpiritIntoWobble(sp, p.x, p.y);
-            } else {
+            } else if ((p.spiritImmuneTimer || 0) <= 0) {
               // 独立减速不覆盖其他减益，刷新计时并取最大减速比
               p.spiritSlowTimer = Math.max(p.spiritSlowTimer || 0, sp.slowDuration);
               p.spiritSlowFactor = Math.min(p.spiritSlowFactor || 1.0, sp.slowFactor);
               this.sound.playSFX('trap_slow');
-              const awayX = (sp.x - p.x) / pDist;
-              const awayY = (sp.y - p.y) / pDist;
+              let awayX, awayY;
+              if (rawDist > 0.5) {
+                awayX = (sp.x - p.x) / rawDist;
+                awayY = (sp.y - p.y) / rawDist;
+              } else {
+                const fbAng = Math.atan2(-(p.facingY || 0), -(p.facingX || 1));
+                awayX = Math.cos(fbAng);
+                awayY = Math.sin(fbAng);
+              }
               sp.state = 'bounce';
               sp.stateTimer = 1.2;
               // 轻快弹开约 2.5m (75px)
@@ -2248,7 +2270,8 @@
                 this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneSpiritBump), 2.4);
               }
             }
-          } else if (sp.chaseTimer >= sp.chaseLimit) {
+          }
+          if (sp.state === 'chase' && sp.chaseTimer >= sp.chaseLimit) {
             sp.state = 'wobble';
             sp.stateTimer = 2.6;
             sp.bubbleTimer = 0.1;

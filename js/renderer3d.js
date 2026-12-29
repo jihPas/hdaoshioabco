@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v4.3》哈迪斯风格 3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v4.4》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -461,34 +461,6 @@
     g.addColorStop(1.0, 'rgba(14, 165, 233, 0.0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-
-  function createKuuvahkiWakeTexture() {
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
-    g.addColorStop(0.0, 'rgba(216, 180, 254, 0.72)');
-    g.addColorStop(0.32, 'rgba(192, 132, 252, 0.44)');
-    g.addColorStop(0.68, 'rgba(168, 85, 247, 0.16)');
-    g.addColorStop(1.0, 'rgba(168, 85, 247, 0.0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
-    // 细腻月矩力水波同心纹，确保无花石面上也清晰可见紫色足迹涟漪
-    ctx.strokeStyle = 'rgba(233, 213, 255, 0.62)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(64, 64, 42, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.38)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(64, 64, 54, 0, Math.PI * 2);
-    ctx.stroke();
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     return tex;
@@ -1010,30 +982,13 @@
       this.flowerCoreMat.userData.outlineParameters = noOutline;
       this.flowerBlueColor = new THREE.Color(0x38bdf8);
 
-      // 哥伦比娅 16 槽月矩力轨迹队列：(x, z, age, radius) + 16 槽池化地面电光紫水痕涟漪贴片
-      this.columbinaTrail = Array.from({ length: 16 }, () => new THREE.Vector4(9999, 9999, 99.0, 4.6));
+      // 哥伦比娅 16 槽月矩力花海轨迹队列：(x, z, age, radius)，仅驱动 3D 祈月花电光紫变色
+      this.columbinaTrail = Array.from({ length: 16 }, () => new THREE.Vector4(9999, 9999, 99.0, 3.4));
       this.trailWriteIdx = 0;
       this.trailSampleTimer = 0;
       this.trailLastX = 9999;
       this.trailLastZ = 9999;
-      this.trailCurRadius = 4.6;
-
-      const wakeTex = createKuuvahkiWakeTexture();
-      const wakeGeo = new THREE.PlaneGeometry(1, 1);
-      wakeGeo.rotateX(-Math.PI * 0.5);
-      this.wakeDecalPool = [];
-      for (let i = 0; i < 16; i++) {
-        const wMat = new THREE.MeshBasicMaterial({
-          map: wakeTex, color: 0xd8b4fe, transparent: true, opacity: 0,
-          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-        });
-        wMat.userData.outlineParameters = noOutline;
-        const decal = new THREE.Mesh(wakeGeo, wMat);
-        decal.position.y = 0.032; // 高于水层 0.025，低于角色阴影 0.035 与拾取底圈 0.055
-        decal.visible = false;
-        this.scene.add(decal);
-        this.wakeDecalPool.push(decal);
-      }
+      this.trailCurRadius = 3.4;
 
       this.flowerPetalMat = new THREE.MeshStandardMaterial({
         color: 0x7dd3fc,
@@ -1045,8 +1000,8 @@
       this.flowerPetalMat.userData.outlineParameters = noOutline;
       this.flowerPetalMat.onBeforeCompile = (shader) => {
         shader.uniforms.uTrail = { value: this.columbinaTrail };
-        shader.uniforms.uWakeDiffuse = { value: new THREE.Color(0xd8b4fe) };
-        shader.uniforms.uWakeEmissive = { value: new THREE.Color(0xc084fc) };
+        shader.uniforms.uWakeDiffuse = { value: new THREE.Color(0xa855f7) };
+        shader.uniforms.uWakeEmissive = { value: new THREE.Color(0x9333ea) };
         shader.vertexShader =
           'uniform vec4 uTrail[16];\nvarying float vWake;\n' +
           shader.vertexShader.replace(
@@ -1088,10 +1043,10 @@
             `#include <emissivemap_fragment>
              float _wAmt = clamp(vWake, 0.0, 1.0);
              diffuseColor.rgb = mix(diffuseColor.rgb, uWakeDiffuse, _wAmt);
-             totalEmissiveRadiance = mix(totalEmissiveRadiance, uWakeEmissive * (1.65 + 0.55 * _wAmt), _wAmt);`
+             totalEmissiveRadiance = mix(totalEmissiveRadiance, uWakeEmissive * (1.15 + 0.35 * _wAmt), _wAmt);`
           );
       };
-      this.flowerPetalMat.customProgramCacheKey = () => 'silvermoon-prayer-flower-wake-v42';
+      this.flowerPetalMat.customProgramCacheKey = () => 'silvermoon-prayer-flower-wake-v44';
 
       this.maxFlowers = this.isMobile ? 700 : 1280;
       this.flowerCount = 0;
@@ -3966,14 +3921,14 @@
         colActor.baseRing.rotation.z = this.time * 1.1;
         this.columbinaLight.position.set(c3.x, 2.5, c3.z);
 
-        // 驱动「哥伦比娅电光紫月矩力花海轨迹」16 槽轻量环形队列 + 池化地面电光紫水痕贴片（停留 1.8s）
+        // 驱动「哥伦比娅电光紫月矩力花海轨迹」16 槽轻量环形队列（仅祈月花变紫，停留约 1.8s）
         if (this.columbinaTrail) {
           for (let i = 0; i < this.columbinaTrail.length; i++) {
             if (this.columbinaTrail[i].z < 10.0) {
               this.columbinaTrail[i].z += dt;
             }
           }
-          const targetWakeR = (c.channeling || Boolean(state.ambushPortal)) ? 6.2 : 4.6;
+          const targetWakeR = (c.channeling || Boolean(state.ambushPortal)) ? 5.0 : 3.4;
           this.trailCurRadius += (targetWakeR - this.trailCurRadius) * (1 - Math.exp(-6.0 * dt));
           this.trailSampleTimer += dt;
           const movedDist = Math.hypot(c3.x - this.trailLastX, c3.z - this.trailLastZ);
@@ -3984,24 +3939,6 @@
             this.trailSampleTimer = 0;
             this.trailLastX = c3.x;
             this.trailLastZ = c3.z;
-          }
-          if (this.wakeDecalPool) {
-            for (let i = 0; i < this.columbinaTrail.length; i++) {
-              const tr = this.columbinaTrail[i];
-              const decal = this.wakeDecalPool[i];
-              if (!decal) continue;
-              if (tr.z < 1.8) {
-                const fade = tr.z <= 0.45 ? 1.0 : Math.pow(Math.max(0, 1.0 - (tr.z - 0.45) / 1.35), 1.6);
-                const grow = 0.52 + Math.min(1.0, tr.z / 1.5) * 0.46;
-                decal.visible = fade > 0.01;
-                decal.position.set(tr.x, 0.032, tr.y);
-                decal.scale.setScalar(tr.w * 1.15 * grow);
-                decal.rotation.y = i * 0.7 + this.time * 0.25;
-                decal.material.opacity = 0.42 * fade;
-              } else {
-                decal.visible = false;
-              }
-            }
           }
         }
         const cSpeed = Math.hypot(c.vx || 0, c.vy || 0);

@@ -41,6 +41,43 @@
   const BENCH_DASH_CD_MULT = 0.5; // 冲刺 CD 减半：2.2s -> 1.1s
   const BENCH_SPAWN_GEARS = 5;    // 每累计拾取 5 个齿轮额外刷新 1 次
   const BENCH_SPAWN_INTERVAL = 22.0; // 或每存活 22 秒刷新 1 次
+  const DIALOGUE_POOLS = {
+    sandroneStart: [
+      '站住，离我远点——我可没答应今天要听你唱歌。',
+      '你这家伙到底是装傻还是故意的……总之先拉开距离再说！',
+      '茶会是私人时间，别用那种理所当然的眼神飘过来啊！'
+    ],
+    sandroneHit: [
+      '别突然凑这么近！普隆尼亚，快把她挡开！',
+      '手拿开！你绝对是故意贴着我裙摆追上来的吧？！',
+      '啧……说话就说话，凑到耳边哼什么哼！'
+    ],
+    sandroneDomain: [
+      '极星辉域展开——给我老实待在三步之外！',
+      '既然听不懂拒绝，就先在这里安静两秒！'
+    ],
+    sandroneBench: [
+      '不是「飞天小板凳」！是茶会用战术突击悬浮机关……别用那种眼神盯着看！'
+    ],
+    columbinaPortal: [
+      '这边比较近。走这里的话，应该不会让你等太久。',
+      '你跑得很快呢……但我记得，你平时明明不太喜欢运动的。',
+      '只是想唱给你听而已，为什么要绕那么远的路？'
+    ],
+    columbinaInterference: [
+      '你好像有点累了……那我帮你把步子放慢一点吧。',
+      '风太大了，声音传不过去。稍微停一下，好不好？'
+    ],
+    columbinaStun: [
+      '嗯……光有点刺眼。你是真的不想听吗？',
+      '原来你会用这种方式打断我啊……稍微有点意外呢。'
+    ],
+    gameOver: [
+      '“终于停下来了。你的呼吸好乱……那我唱慢一点，等你缓过来吧。”',
+      '“抓到了。其实，你刚刚明明有机会甩掉我的……还是说，你也有一点想听？”',
+      '“跑了这么久，茶大概已经凉了。没关系，听完这首歌，我再陪你重新泡一壶。”'
+    ]
+  };
   const CRYSTAL_TRAP_COUNT = 3;
   const CRYSTAL_TRAP_RADIUS = 2.5 * PIXELS_PER_METER; // 75px = 2.5 3D units
   const CRYSTAL_TRAP_DURATION = 10.0;
@@ -203,6 +240,7 @@
         recNormal: document.getElementById('rec-normal'),
         recTriad: document.getElementById('rec-lunartriad'),
         goRank: document.getElementById('go-rank-badge'),
+        goQuote: document.querySelector('#screen-gameover .go-quote'),
         goDiff: document.getElementById('go-diff'),
         goTime: document.getElementById('go-time'),
         goNewRecord: document.getElementById('go-new-record'),
@@ -797,7 +835,7 @@
       if (cfg.enablePortals) this.spawnPortalPair();
       this.spawnPickup('gear');
       this.spawnPickup('gear');
-      this.pushBubble('player', '发条校对完毕——别想碰我衣角。', 2.4);
+      this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneStart), 2.8);
 
       this.renderHpHUD();
       this.dom.screenTitle.classList.add('hidden');
@@ -897,7 +935,7 @@
       this.spawnBurst(p.x, p.y, '#7dd3fc', 26, 220);
       st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: 15 * PIXELS_PER_METER + 40, speed: 680, color: '#38bdf8' });
       st.floatingTexts.push({ x: p.x, y: p.y - 30, text: '✦ 15m 极星辉域展开!', color: '#bae6fd', size: 15, life: 1.35, maxLife: 1.35 });
-      this.pushBubble('player', '极星辉域展开——轮到我反击了。', 2.2);
+      this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneDomain), 2.5);
     }
 
     updatePolarDomain(dt) {
@@ -943,7 +981,7 @@
         this.sound.playSFX('stun_hit');
         this.spawnBurst(c.x, c.y, '#a855f7', 18, 175);
         st.floatingTexts.push({ x: c.x, y: c.y - 30, text: '✦ 解算射击! 眩晕 2.0s +150', color: '#bae6fd', size: 14, life: 1.2, maxLife: 1.2 });
-        this.pushBubble('columbina', '唔……稍微有点耀眼呢。', 2.1);
+        this.pushBubble('columbina', this.pickLine(DIALOGUE_POOLS.columbinaStun), 2.5);
         return true;
       }
 
@@ -1100,7 +1138,7 @@
           c.channeling = true;
           this.sound.playSFX('portal_open');
           this.showWarning('⚠ 哥伦比娅开启了月距力传送门！注意落点！', 1.5);
-          this.pushBubble('columbina', '要躲去哪里呢……♪', 2.0);
+          this.pushBubble('columbina', this.pickLine(DIALOGUE_POOLS.columbinaPortal), 2.6);
         }
       } else {
         st.ambushPortal.fromX = c.x; st.ambushPortal.fromY = c.y;
@@ -1196,7 +1234,7 @@
           st.interferenceWarned = true;
           this.sound.playSFX('warning');
           this.showWarning('🌙 哥伦比娅正在凝聚「引力干涉」……', 1.5);
-          this.pushBubble('columbina', '月光，要落下来了哦♪', 2.1);
+          this.pushBubble('columbina', this.pickLine(DIALOGUE_POOLS.columbinaInterference), 2.6);
         }
       }
       if (st.interferenceTimer >= st.interferenceInterval) {
@@ -1334,7 +1372,7 @@
               text: '✦ 茶会用战术突击悬浮机关! 移速+35% 冲刺CD减半 (8.0s)',
               color: '#fde047', size: 14, life: 1.45, maxLife: 1.45
             });
-            this.pushBubble('player', '不是「飞天小板凳」！是符合淑女气度的茶会突击悬浮机关！', 2.8);
+            this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneBench), 3.0);
           } else {
             this.sound.playSFX('pickup'); st.score += 120;
             p.dashCooldown = Math.max(0, p.dashCooldown - 1.2);
@@ -1375,7 +1413,7 @@
         const pa = Math.atan2(c.y - p.y, c.x - p.x);
         c.x += Math.cos(pa) * 185; c.y += Math.sin(pa) * 185;
         this.resolveArenaAndObstacles(c);
-        this.pushBubble('player', '啧……普隆尼亚，快把她隔开！', 2.2);
+        this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneHit), 2.6);
       } else if (dist <= hitDist + 32 && st.grazeCooldown <= 0) {
         st.grazeCooldown = 1.05; st.grazeCount++; st.score += 65; this.sound.playSFX('graze');
         st.floatingTexts.push({ x: p.x, y: p.y - 26, text: '✨ 极限闪避 +65', color: '#fef08a', size: 13, life: 0.75, maxLife: 0.75 });
@@ -1399,6 +1437,7 @@
       this.dom.screenGameOver.classList.remove('hidden');
       this.syncMobileControlsVisibility();
       this.dom.goRank.textContent = `称号：${rank}`;
+      if (this.dom.goQuote) this.dom.goQuote.textContent = this.pickLine(DIALOGUE_POOLS.gameOver);
       this.dom.goDiff.textContent = st.cfg.name;
       this.dom.goTime.textContent = this.formatTime(st.timeElapsed);
       this.dom.goNewRecord.classList.toggle('hidden', !isNew);
@@ -1466,6 +1505,11 @@
         const life = 0.32 + Math.random() * 0.32;
         this.state.particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, size: 2 + Math.random() * 2.4, color, life, maxLife: life });
       }
+    }
+
+    pickLine(arr) {
+      if (!arr || !arr.length) return '';
+      return arr[Math.floor(Math.random() * arr.length)];
     }
 
     pushBubble(who, text, duration = 2.4) {
@@ -1552,7 +1596,7 @@
       this.dom.hudDistance.textContent = `${(Math.hypot(p.x - c.x, p.y - c.y) / PIXELS_PER_METER).toFixed(1)} m`;
       if (c.stunTimer > 0) this.dom.hudPursuerState.textContent = `❄️ 眩晕中 (${c.stunTimer.toFixed(1)}s)`;
       else if (st.ambushPortal) this.dom.hudPursuerState.textContent = '正在开启月距跃迁门！';
-      else this.dom.hudPursuerState.textContent = '浮空追猎中 ♪';
+      else this.dom.hudPursuerState.textContent = '浮空追猎中';
 
       if (st.cfg.enableInterference) {
         const remain = Math.max(0, st.interferenceInterval - st.interferenceTimer);

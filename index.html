@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>发条与银月之庭 v3.0（3D 哈迪斯俯视角 · 双官方模型预览版）</title>
   <link rel="icon" type="image/png" href="assets/sandrone_avatar.png" />
-  <link rel="stylesheet" href="css/style.css?v=3.5" />
+  <link rel="stylesheet" href="css/style.css?v=3.6" />
 </head>
 <body>
   <div id="app">
@@ -26,19 +26,58 @@
     <!-- 顶部快捷控制 -->
     <div id="top-controls">
       <button id="btn-touch-layout" class="icon-btn touch-only-btn" title="自定义触控按键位置与大小">
-        <span>🎛</span>
+        <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <circle cx="9" cy="6" r="2.2" fill="#0b0e1e" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <circle cx="15" cy="12" r="2.2" fill="#0b0e1e" />
+          <line x1="4" y1="18" x2="20" y2="18" />
+          <circle cx="11" cy="18" r="2.2" fill="#0b0e1e" />
+        </svg>
         <span class="btn-label">键位</span>
       </button>
       <button id="btn-zoom-toggle" class="icon-btn" title="切换赏模近景 / 战斗俯视 (滚轮也可自由缩放)">
-        <span>🔍</span>
+        <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <line x1="16" y1="16" x2="20.5" y2="20.5" />
+        </svg>
         <span id="zoom-btn-label" class="btn-label">近距赏模</span>
       </button>
+      <button id="btn-fullscreen" class="icon-btn" title="切换全屏显示">
+        <svg class="ui-svg svg-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9V5a1 1 0 0 1 1-1h4" />
+          <path d="M15 4h4a1 1 0 0 1 1 1v4" />
+          <path d="M20 15v4a1 1 0 0 1-1 1h-4" />
+          <path d="M9 20H5a1 1 0 0 1-1-1v-4" />
+        </svg>
+        <svg class="ui-svg svg-fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 4v4a1 1 0 0 1-1 1H4" />
+          <path d="M20 9h-4a1 1 0 0 1-1-1V4" />
+          <path d="M15 20v-4a1 1 0 0 1 1-1h4" />
+          <path d="M4 15h4a1 1 0 0 1 1 1v4" />
+        </svg>
+        <span class="btn-label">全屏</span>
+      </button>
       <button id="btn-mute" class="icon-btn" title="开关音效与音乐 (M)">
-        <span id="mute-icon">🔊</span>
+        <span id="mute-icon" class="icon-slot">
+          <svg class="ui-svg svg-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6.5 9H3.5a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3L11 19V5z" />
+            <path d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4" />
+            <path d="M18.6 6a8.2 8.2 0 0 1 0 12" />
+          </svg>
+          <svg class="ui-svg svg-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6.5 9H3.5a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h3L11 19V5z" />
+            <line x1="16" y1="9.5" x2="21" y2="14.5" />
+            <line x1="21" y1="9.5" x2="16" y2="14.5" />
+          </svg>
+        </span>
         <span class="btn-label">音效</span>
       </button>
       <button id="btn-pause" class="icon-btn hidden" title="暂停游戏 (P / Esc)">
-        <span>⏸</span>
+        <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="8.5" y1="6" x2="8.5" y2="18" />
+          <line x1="15.5" y1="6" x2="15.5" y2="18" />
+        </svg>
         <span class="btn-label">暂停</span>
       </button>
     </div>
@@ -133,14 +172,20 @@
     <!-- 预警条 -->
     <div id="hud-warning" class="warning-toast hidden"></div>
 
-    <!-- 底部悬浮标题面板（上方完整留出 3D 实时场景展示双官方模型！） -->
+    <!-- 标题悬浮层：主标题独立置于顶部偏中，操控区轻量悬浮底部，把舞台还给 3D 双角色！ -->
     <div id="screen-title" class="title-dock-screen">
+      <header class="title-hero">
+        <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v3.0 银月之庭 · 双官方 PMX</span></div>
+        <h1 class="game-title">银月之庭 · 3D 追逐战</h1>
+        <div class="title-ornament" aria-hidden="true">
+          <span class="orn-line left"></span>
+          <span class="orn-star">✦</span>
+          <span class="orn-line right"></span>
+        </div>
+      </header>
+
       <div class="title-dock">
         <div class="dock-head">
-          <div>
-            <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v3.0 银月之庭 · 双官方 PMX</span></div>
-            <h1 class="game-title">银月之庭 · 3D 追逐战</h1>
-          </div>
           <div class="duo-chips">
             <span class="duo-chip"><img src="assets/sandrone_avatar.png" alt="桑多涅" /> 桑多涅（奔跑动画）</span>
             <span class="vs-text">VS</span>
@@ -180,7 +225,8 @@
         <div class="start-actions">
           <label class="hardcore-toggle">
             <input type="checkbox" id="chk-hardcore" />
-            <span>硬核一击即败</span>
+            <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+            <span class="toggle-label">硬核一击即败</span>
           </label>
           <div class="controls-inline">
             <kbd>WASD</kbd>/拖拽 移动 · <kbd>Space</kbd> 冲刺 · <kbd>E</kbd> 极星辉域 · <strong>滚轮缩放视角</strong>
@@ -246,7 +292,17 @@
         <h2 class="modal-heading">对局已暂停</h2>
         <div class="btn-stack">
           <button type="button" id="btn-resume" class="primary-btn">继续游戏 (P)</button>
-          <button type="button" id="btn-pause-layout" class="secondary-btn touch-only-btn">🎛 调整触控按键</button>
+          <button type="button" id="btn-pause-layout" class="secondary-btn touch-only-btn">
+            <svg class="ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:6px;">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <circle cx="9" cy="6" r="2.2" fill="#0b0e1e" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <circle cx="15" cy="12" r="2.2" fill="#0b0e1e" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+              <circle cx="11" cy="18" r="2.2" fill="#0b0e1e" />
+            </svg>
+            调整触控按键
+          </button>
           <button type="button" id="btn-restart-pause" class="secondary-btn">重新开始</button>
           <button type="button" id="btn-home-pause" class="ghost-btn">返回预览界面</button>
         </div>
@@ -262,7 +318,7 @@
         </div>
         <div class="title-eyebrow">CAUGHT BY THE DAMSELETTE</div>
         <h2 class="modal-heading">被哥伦比娅追上了！</h2>
-        <p class="go-quote">“抓到你了哦……现在可以一起听月亮唱歌了吧？♪”</p>
+        <p class="go-quote">“抓到你了哦……现在，可以安静陪我听月亮唱歌了吧？♪”</p>
         <div id="go-rank-badge" class="rank-badge">称号：工坊逃逸学徒</div>
         <div class="stats-grid">
           <div class="stat-item">
@@ -297,8 +353,8 @@
   <script src="js/vendor/MMDLoader.js"></script>
   <script src="js/vendor/OutlineEffect.js"></script>
   <!-- 游戏核心脚本 -->
-  <script src="js/audio.js?v=3.5"></script>
-  <script src="js/renderer3d.js?v=3.5"></script>
-  <script src="js/game.js?v=3.5"></script>
+  <script src="js/audio.js?v=3.6"></script>
+  <script src="js/renderer3d.js?v=3.6"></script>
+  <script src="js/game.js?v=3.6"></script>
 </body>
 </html>

@@ -314,10 +314,10 @@
 
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
-        antialias: !this.isMobile,
+        antialias: true,
         powerPreference: 'high-performance'
       });
-      this.renderer.setPixelRatio(this.isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2));
       this.renderer.setSize(this.width, this.height, false);
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       // 关闭 ACES 压灰，保持二次元亮色皮肤与裙摆通透饱满
@@ -1522,7 +1522,7 @@
       this.renderer.setSize(this.width, this.height, false);
 
       if (this.overlayCanvas) {
-        const dpr = this.isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         this.overlayCanvas.width = Math.floor(this.width * dpr);
         this.overlayCanvas.height = Math.floor(this.height * dpr);
         this.overlayCanvas.style.width = `${this.width}px`;
@@ -1801,7 +1801,15 @@
       const ctx = this.overlayCtx;
       ctx.clearRect(0, 0, this.width, this.height);
 
-      // 对白气泡（投影自 3D 头顶位置）
+      // 对白气泡（投影自 3D 头顶位置，手机端自动换行防遮挡）
+      const fontSize = this.isMobile ? 11 : 13;
+      const lineH = this.isMobile ? 15 : 18;
+      const padX = this.isMobile ? 9 : 12;
+      const padY = this.isMobile ? 5 : 6;
+      const radius = this.isMobile ? 10 : 12;
+      const maxBoxW = this.isMobile ? Math.min(220, this.width * 0.56) : 280;
+      const maxTextW = Math.max(80, maxBoxW - padX * 2);
+
       for (const b of state.dialogBubbles) {
         const entity = b.who === 'player' ? state.player : state.columbina;
         const p3 = worldTo3D(entity.x, entity.y);
@@ -1812,25 +1820,55 @@
         const alpha = b.remaining < 0.4 ? Math.max(0, b.remaining / 0.4) : 1;
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = '700 13px "PingFang SC", "Microsoft YaHei", sans-serif';
-        const tw = ctx.measureText(b.text).width;
-        const bw = tw + 22;
-        const bh = 28;
-        const bx = sc.x - bw * 0.5;
-        const by = sc.y - bh - 12;
+        ctx.font = `700 ${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`;
 
-        ctx.fillStyle = b.who === 'player' ? 'rgba(18, 25, 48, 0.9)' : 'rgba(42, 16, 48, 0.9)';
-        ctx.strokeStyle = b.who === 'player' ? '#7dd3fc' : '#f472b6';
-        ctx.lineWidth = 1.6;
+        // 中文逐字自动换行
+        const lines = [];
+        let cur = '';
+        for (const ch of String(b.text || '')) {
+          const test = cur + ch;
+          if (cur && ctx.measureText(test).width > maxTextW) {
+            lines.push(cur);
+            cur = ch;
+          } else {
+            cur = test;
+          }
+        }
+        if (cur) lines.push(cur);
+
+        let maxLineW = 0;
+        for (const ln of lines) {
+          const w = ctx.measureText(ln).width;
+          if (w > maxLineW) maxLineW = w;
+        }
+        const bw = Math.min(maxBoxW, Math.ceil(maxLineW + padX * 2));
+        const bh = lines.length * lineH + padY * 2;
+        const bx = Math.max(8, Math.min(this.width - bw - 8, sc.x - bw * 0.5));
+        const by = Math.max(8, sc.y - bh - 12);
+
+        const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
+        if (b.who === 'player') {
+          grad.addColorStop(0, 'rgba(18, 28, 56, 0.88)');
+          grad.addColorStop(1, 'rgba(10, 16, 36, 0.82)');
+        } else {
+          grad.addColorStop(0, 'rgba(48, 18, 56, 0.88)');
+          grad.addColorStop(1, 'rgba(28, 10, 36, 0.82)');
+        }
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = b.who === 'player' ? 'rgba(125, 211, 252, 0.78)' : 'rgba(244, 114, 182, 0.78)';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.roundRect(bx, by, bw, bh, 12);
+        ctx.roundRect(bx, by, bw, bh, radius);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#f8fafc';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(b.text, sc.x, by + bh * 0.5);
+        const tx = bx + bw * 0.5;
+        for (let i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i], tx, by + padY + lineH * (i + 0.5));
+        }
         ctx.restore();
       }
 

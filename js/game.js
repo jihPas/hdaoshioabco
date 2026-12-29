@@ -156,6 +156,7 @@
         statusText: document.getElementById('model-status-text'),
         btnZoomToggle: document.getElementById('btn-zoom-toggle'),
         zoomBtnLabel: document.getElementById('zoom-btn-label'),
+        btnFullscreen: document.getElementById('btn-fullscreen'),
         btnMute: document.getElementById('btn-mute'),
         muteIcon: document.getElementById('mute-icon'),
         btnPause: document.getElementById('btn-pause'),
@@ -256,8 +257,35 @@
 
       this.dom.btnMute.addEventListener('click', () => {
         const muted = this.sound.toggleMute();
-        this.dom.muteIcon.textContent = muted ? '🔇' : '🔊';
+        this.dom.btnMute.classList.toggle('is-muted', muted);
       });
+
+      // 全屏切换（不支持 Fullscreen API 的设备如 iOS Safari 自动隐藏按钮）
+      if (this.dom.btnFullscreen) {
+        const rootEl = document.documentElement;
+        const reqFs = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+        if (typeof reqFs !== 'function') {
+          this.dom.btnFullscreen.classList.add('hidden');
+        } else {
+          const syncFsUI = () => {
+            const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            this.dom.btnFullscreen.classList.toggle('is-fullscreen', active);
+          };
+          this.dom.btnFullscreen.addEventListener('click', () => {
+            const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            if (!active) {
+              const fn = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+              if (fn) Promise.resolve(fn.call(rootEl)).catch(() => {});
+            } else {
+              const ex = document.exitFullscreen || document.webkitExitFullscreen;
+              if (ex) Promise.resolve(ex.call(document)).catch(() => {});
+            }
+          });
+          document.addEventListener('fullscreenchange', syncFsUI);
+          document.addEventListener('webkitfullscreenchange', syncFsUI);
+          syncFsUI();
+        }
+      }
 
       this.dom.btnPause.addEventListener('click', () => this.togglePause());
       this.dom.btnResume.addEventListener('click', () => this.togglePause());
@@ -639,7 +667,8 @@
       }
       this.keys.add(code);
       if (code === 'KeyM') {
-        this.dom.muteIcon.textContent = this.sound.toggleMute() ? '🔇' : '🔊';
+        const muted = this.sound.toggleMute();
+        this.dom.btnMute.classList.toggle('is-muted', muted);
       } else if (code === 'KeyP' || code === 'Escape') {
         if (this.mode === 'playing' || this.mode === 'paused') this.togglePause();
       } else if (code === 'KeyE') {
@@ -768,7 +797,7 @@
       if (cfg.enablePortals) this.spawnPortalPair();
       this.spawnPickup('gear');
       this.spawnPickup('gear');
-      this.pushBubble('player', '发条已上满——别想轻易追上我！', 2.4);
+      this.pushBubble('player', '发条校对完毕——别想碰我衣角。', 2.4);
 
       this.renderHpHUD();
       this.dom.screenTitle.classList.add('hidden');
@@ -868,6 +897,7 @@
       this.spawnBurst(p.x, p.y, '#7dd3fc', 26, 220);
       st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: 15 * PIXELS_PER_METER + 40, speed: 680, color: '#38bdf8' });
       st.floatingTexts.push({ x: p.x, y: p.y - 30, text: '✦ 15m 极星辉域展开!', color: '#bae6fd', size: 15, life: 1.35, maxLife: 1.35 });
+      this.pushBubble('player', '极星辉域展开——轮到我反击了。', 2.2);
     }
 
     updatePolarDomain(dt) {
@@ -913,6 +943,7 @@
         this.sound.playSFX('stun_hit');
         this.spawnBurst(c.x, c.y, '#a855f7', 18, 175);
         st.floatingTexts.push({ x: c.x, y: c.y - 30, text: '✦ 解算射击! 眩晕 2.0s +150', color: '#bae6fd', size: 14, life: 1.2, maxLife: 1.2 });
+        this.pushBubble('columbina', '唔……稍微有点耀眼呢。', 2.1);
         return true;
       }
 
@@ -1069,6 +1100,7 @@
           c.channeling = true;
           this.sound.playSFX('portal_open');
           this.showWarning('⚠ 哥伦比娅开启了月距力传送门！注意落点！', 1.5);
+          this.pushBubble('columbina', '要躲去哪里呢……♪', 2.0);
         }
       } else {
         st.ambushPortal.fromX = c.x; st.ambushPortal.fromY = c.y;
@@ -1164,6 +1196,7 @@
           st.interferenceWarned = true;
           this.sound.playSFX('warning');
           this.showWarning('🌙 哥伦比娅正在凝聚「引力干涉」……', 1.5);
+          this.pushBubble('columbina', '月光，要落下来了哦♪', 2.1);
         }
       }
       if (st.interferenceTimer >= st.interferenceInterval) {
@@ -1301,7 +1334,7 @@
               text: '✦ 茶会用战术突击悬浮机关! 移速+35% 冲刺CD减半 (8.0s)',
               color: '#fde047', size: 14, life: 1.45, maxLife: 1.45
             });
-            this.pushBubble('player', '不是「飞天小板凳」，是茶会用战术突击悬浮机关，符合淑女气度的移动工具！', 2.8);
+            this.pushBubble('player', '不是「飞天小板凳」！是符合淑女气度的茶会突击悬浮机关！', 2.8);
           } else {
             this.sound.playSFX('pickup'); st.score += 120;
             p.dashCooldown = Math.max(0, p.dashCooldown - 1.2);
@@ -1342,7 +1375,7 @@
         const pa = Math.atan2(c.y - p.y, c.x - p.x);
         c.x += Math.cos(pa) * 185; c.y += Math.sin(pa) * 185;
         this.resolveArenaAndObstacles(c);
-        this.pushBubble('player', '普隆尼亚，快帮我拦住她！', 2.2);
+        this.pushBubble('player', '啧……普隆尼亚，快把她隔开！', 2.2);
       } else if (dist <= hitDist + 32 && st.grazeCooldown <= 0) {
         st.grazeCooldown = 1.05; st.grazeCount++; st.score += 65; this.sound.playSFX('graze');
         st.floatingTexts.push({ x: p.x, y: p.y - 26, text: '✨ 极限闪避 +65', color: '#fef08a', size: 13, life: 0.75, maxLife: 0.75 });

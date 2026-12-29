@@ -115,8 +115,8 @@
   // 按难度分级的哥伦比娅召唤月灵规则（三月重临下努昂诺塔同时最多 1 只）
   const SPIRIT_SUMMON_RULES = {
     easy: { maxCount: 0, firstDelay: 9999, interval: 9999, allowLuonnotar: false },
-    normal: { maxCount: 2, firstDelay: 10.0, interval: 16.0, allowLuonnotar: false },
-    lunartriad: { maxCount: 3, firstDelay: 7.0, interval: 11.0, allowLuonnotar: true }
+    normal: { maxCount: 2, firstDelay: 5.0, interval: 15.0, allowLuonnotar: false },
+    lunartriad: { maxCount: 3, firstDelay: 4.0, interval: 10.5, allowLuonnotar: true }
   };
 
   const DIFFICULTIES = {
@@ -874,7 +874,13 @@
         this.dom.configMechPortal.textContent = cfg.enablePortals ? `双生门 ${cfg.pairPortalRefresh}s / 伏击 ${cfg.ambushPortalInterval}s` : '未启用';
       }
       if (this.dom.configMechInterference) {
-        this.dom.configMechInterference.textContent = cfg.enableInterference ? `每 ${cfg.interferenceInterval}s 触发月反应` : '未启用';
+        const sRule = SPIRIT_SUMMON_RULES[this.selectedDifficulty] || SPIRIT_SUMMON_RULES.easy;
+        const spiritText = sRule.maxCount === 0
+          ? '无月灵'
+          : (sRule.allowLuonnotar ? `月灵上限 ${sRule.maxCount}（含唯一努昂诺塔）` : `普通月灵上限 ${sRule.maxCount}`);
+        this.dom.configMechInterference.textContent = cfg.enableInterference
+          ? `每 ${cfg.interferenceInterval}s 月反应 · ${spiritText}`
+          : `无月反应 · ${spiritText}`;
       }
       if (this.dom.configMechRoster) {
         this.dom.configMechRoster.textContent = charCfg.summaryShort;
@@ -974,7 +980,22 @@
         },
         polarDomain: null,
         crystalTraps: [],
-        moonSpirits: [],
+        moonSpirits: [
+          {
+            _id: this.nextSpiritId++, kind: 'kuuhenki',
+            x: 810, y: 560, vx: 0, vy: 0, radius: 16,
+            detectRadius: 3.0 * PIXELS_PER_METER,
+            anchorX: 810, anchorY: 560, patrolRadius: 34, patrolAngle: 0.4, patrolSpeed: 0.75,
+            state: 'patrol', phase: 0.3
+          },
+          {
+            _id: this.nextSpiritId++, kind: 'luonnotar',
+            x: 1345, y: 555, vx: 0, vy: 0, radius: 20,
+            detectRadius: 3.6 * PIXELS_PER_METER,
+            anchorX: 1345, anchorY: 555, patrolRadius: 38, patrolAngle: 2.2, patrolSpeed: 0.65,
+            state: 'patrol', phase: 1.7
+          }
+        ],
         beams: [],
         portalPair: null,
         ambushPortal: null,
@@ -1026,7 +1047,22 @@
         },
         polarDomain: null,
         crystalTraps: [],
-        moonSpirits: [],
+        moonSpirits: [
+          {
+            _id: this.nextSpiritId++, kind: 'kuuhenki',
+            x: 810, y: 560, vx: 0, vy: 0, radius: 16,
+            detectRadius: 3.0 * PIXELS_PER_METER,
+            anchorX: 810, anchorY: 560, patrolRadius: 34, patrolAngle: 0.4, patrolSpeed: 0.75,
+            state: 'patrol', phase: 0.3
+          },
+          {
+            _id: this.nextSpiritId++, kind: 'luonnotar',
+            x: 1345, y: 555, vx: 0, vy: 0, radius: 20,
+            detectRadius: 3.6 * PIXELS_PER_METER,
+            anchorX: 1345, anchorY: 555, patrolRadius: 38, patrolAngle: 2.2, patrolSpeed: 0.65,
+            state: 'patrol', phase: 1.7
+          }
+        ],
         spiritSummonTimer: spiritRule.firstDelay,
         spiritSummonCount: 0,
         spiritRemarkCooldown: 0,
@@ -1114,7 +1150,19 @@
     loop(now) {
       const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
       this.lastFrameTime = now;
-      if (this.mode === 'playing') this.updatePlaying(dt);
+      if (this.mode === 'playing') {
+        this.updatePlaying(dt);
+      } else if (this.mode === 'title' && this.state && this.state.moonSpirits) {
+        for (const sp of this.state.moonSpirits) {
+          sp.patrolAngle += dt * (sp.patrolSpeed || 0.7);
+          const nx = sp.anchorX + Math.cos(sp.patrolAngle) * (sp.patrolRadius || 34);
+          const ny = sp.anchorY + Math.sin(sp.patrolAngle) * (sp.patrolRadius || 34);
+          sp.vx = (nx - sp.x) / Math.max(0.001, dt);
+          sp.vy = (ny - sp.y) / Math.max(0.001, dt);
+          sp.x = nx;
+          sp.y = ny;
+        }
+      }
       this.renderer.render(this.state, this.mode, dt);
       requestAnimationFrame((t) => this.loop(t));
     }
@@ -1947,15 +1995,41 @@
 
     spawnMoonSpirit(kind) {
       const st = this.state;
+      const p = st.player;
       const c = st.columbina;
       const isLuonnotar = kind === 'luonnotar';
-      const ang = Math.random() * Math.PI * 2;
-      const dist = 2.2 * PIXELS_PER_METER;
-      const spawnPos = this.nudgeOutOfObstacles(c.x + Math.cos(ang) * dist, c.y + Math.sin(ang) * dist, 34);
-      const anchorOffset = (1.0 + Math.random() * 1.2) * PIXELS_PER_METER;
+      // 尽量在玩家视野内生成：哥伦比娅较远时投射到两人连线中景（距玩家 ~7.5m~9.8m + 侧向偏移），并保证距玩家至少 5.2m
+      const dxPC = c.x - p.x;
+      const dyPC = c.y - p.y;
+      const distPC = Math.hypot(dxPC, dyPC) || 1;
+      const ux = dxPC / distPC;
+      const uy = dyPC / distPC;
+      let rawX;
+      let rawY;
+      if (distPC > 340) {
+        const fwd = 225 + Math.random() * 70;
+        const sideSign = Math.random() < 0.5 ? -1 : 1;
+        const sideOff = (66 + Math.random() * 48) * sideSign;
+        rawX = p.x + ux * fwd - uy * sideOff;
+        rawY = p.y + uy * fwd + ux * sideOff;
+      } else {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 2.4 * PIXELS_PER_METER;
+        rawX = c.x + Math.cos(ang) * dist;
+        rawY = c.y + Math.sin(ang) * dist;
+        const dp = Math.hypot(rawX - p.x, rawY - p.y);
+        if (dp < 156) {
+          const pushAng = dp > 1 ? Math.atan2(rawY - p.y, rawX - p.x) : Math.atan2(uy, ux);
+          rawX = p.x + Math.cos(pushAng) * 168;
+          rawY = p.y + Math.sin(pushAng) * 168;
+        }
+      }
+      const spawnPos = this.nudgeOutOfObstacles(rawX, rawY, 42);
+      const anchorAng = Math.random() * Math.PI * 2;
+      const anchorOffset = (0.8 + Math.random() * 0.9) * PIXELS_PER_METER;
       const anchorPos = this.nudgeOutOfObstacles(
-        spawnPos.x + Math.cos(ang) * anchorOffset,
-        spawnPos.y + Math.sin(ang) * anchorOffset,
+        spawnPos.x + Math.cos(anchorAng) * anchorOffset,
+        spawnPos.y + Math.sin(anchorAng) * anchorOffset,
         56
       );
       const sp = {

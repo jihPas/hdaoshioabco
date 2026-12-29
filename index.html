@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>发条与银月之庭 v3.0（3D 哈迪斯俯视角 · 双官方模型预览版）</title>
   <link rel="icon" type="image/png" href="assets/sandrone_avatar.png" />
-  <link rel="stylesheet" href="css/style.css?v=3.4" />
+  <link rel="stylesheet" href="css/style.css?v=3.5" />
 </head>
 <body>
   <div id="app">
@@ -25,6 +25,10 @@
 
     <!-- 顶部快捷控制 -->
     <div id="top-controls">
+      <button id="btn-touch-layout" class="icon-btn touch-only-btn" title="自定义触控按键位置与大小">
+        <span>🎛</span>
+        <span class="btn-label">键位</span>
+      </button>
       <button id="btn-zoom-toggle" class="icon-btn" title="切换赏模近景 / 战斗俯视 (滚轮也可自由缩放)">
         <span>🔍</span>
         <span id="zoom-btn-label" class="btn-label">近距赏模</span>
@@ -208,6 +212,33 @@
       </div>
     </div>
 
+    <!-- 移动端触控键位自定义编辑器（仅触屏端按「键位」打开） -->
+    <div id="touch-layout-editor" class="touch-layout-editor hidden" aria-label="触控键位自定义">
+      <div class="layout-toolbar">
+        <div class="layout-row">
+          <div class="layout-target-tabs">
+            <button type="button" id="btn-select-dash" class="layout-tab selected">冲刺键</button>
+            <button type="button" id="btn-select-skill" class="layout-tab">技能键</button>
+          </div>
+          <label class="layout-slider">
+            <span>大小</span>
+            <input type="range" id="layout-size-range" min="42" max="116" step="2" value="84" />
+            <strong id="layout-size-val">84px</strong>
+          </label>
+          <label class="layout-slider">
+            <span>透明</span>
+            <input type="range" id="layout-opacity-range" min="45" max="100" step="5" value="86" />
+            <strong id="layout-opacity-val">86%</strong>
+          </label>
+          <div class="layout-actions">
+            <button type="button" id="btn-layout-reset" class="layout-mini-btn">重置默认</button>
+            <button type="button" id="btn-layout-save" class="layout-mini-btn save">完成保存</button>
+          </div>
+        </div>
+        <div class="layout-hint">直接拖动右下角两个按键调整位置（左手摇杆已锁定不动），拖动滑块调节大小与透明度</div>
+      </div>
+    </div>
+
     <!-- 暂停界面 -->
     <div id="screen-pause" class="overlay-screen hidden">
       <div class="modal-card small-card">
@@ -215,6 +246,7 @@
         <h2 class="modal-heading">对局已暂停</h2>
         <div class="btn-stack">
           <button type="button" id="btn-resume" class="primary-btn">继续游戏 (P)</button>
+          <button type="button" id="btn-pause-layout" class="secondary-btn touch-only-btn">🎛 调整触控按键</button>
           <button type="button" id="btn-restart-pause" class="secondary-btn">重新开始</button>
           <button type="button" id="btn-home-pause" class="ghost-btn">返回预览界面</button>
         </div>
@@ -265,8 +297,8 @@
   <script src="js/vendor/MMDLoader.js"></script>
   <script src="js/vendor/OutlineEffect.js"></script>
   <!-- 游戏核心脚本 -->
-  <script src="js/audio.js?v=3.4"></script>
-  <script src="js/renderer3d.js?v=3.4"></script>
-  <script src="js/game.js?v=3.4"></script>
+  <script src="js/audio.js?v=3.5"></script>
+  <script src="js/renderer3d.js?v=3.5"></script>
+  <script src="js/game.js?v=3.5"></script>
 </body>
 </html>

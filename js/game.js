@@ -25,6 +25,11 @@
   }
 
   const STORAGE_KEY = 'oc_sandrone_escape_records_v2_3d';
+  const TOUCH_LAYOUT_KEY = 'oc_sandrone_touch_layout_v1';
+  const DEFAULT_TOUCH_LAYOUT = {
+    dash: { right: 46, bottom: 26, size: 84, opacity: 0.86 },
+    skill: { right: 132, bottom: 96, size: 58, opacity: 0.86 }
+  };
   const PIXELS_PER_METER = 30;
   // 脚底光环可见半径 (~1.05 3D 单位 = 31.5px) + 外扩 3m 磁铁拾取范围
   const FOOT_RING_RADIUS = 1.05 * PIXELS_PER_METER;
@@ -125,6 +130,11 @@
       ];
 
       this.cacheDOM();
+      this.layoutEditing = false;
+      this.layoutReturnMode = 'title';
+      this.layoutSelectedKey = 'dash';
+      this.touchLayout = this.loadTouchLayout();
+      this.applyTouchLayout();
       this.renderer.onLoadStatus = (info) => {
         if (!this.dom.statusPill) return;
         this.dom.statusText.textContent = info.text;
@@ -206,7 +216,18 @@
         touchDashText: document.getElementById('touch-dash-text'),
         btnTouchSkill: document.getElementById('btn-touch-skill'),
         touchSkillIcon: document.getElementById('touch-skill-icon'),
-        touchSkillText: document.getElementById('touch-skill-text')
+        touchSkillText: document.getElementById('touch-skill-text'),
+        btnTouchLayout: document.getElementById('btn-touch-layout'),
+        btnPauseLayout: document.getElementById('btn-pause-layout'),
+        layoutEditor: document.getElementById('touch-layout-editor'),
+        btnSelectDash: document.getElementById('btn-select-dash'),
+        btnSelectSkill: document.getElementById('btn-select-skill'),
+        layoutSizeRange: document.getElementById('layout-size-range'),
+        layoutSizeVal: document.getElementById('layout-size-val'),
+        layoutOpacityRange: document.getElementById('layout-opacity-range'),
+        layoutOpacityVal: document.getElementById('layout-opacity-val'),
+        btnLayoutReset: document.getElementById('btn-layout-reset'),
+        btnLayoutSave: document.getElementById('btn-layout-save')
       };
     }
 
@@ -276,6 +297,8 @@
       this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
       this.bindMobileTouchControls();
+      this.bindTouchLayoutEditor();
+      window.addEventListener('resize', () => this.applyTouchLayout());
     }
 
     bindMobileTouchControls() {
@@ -354,6 +377,7 @@
 
       if (this.dom.btnTouchDash) {
         this.dom.btnTouchDash.addEventListener('touchstart', (e) => {
+          if (this.layoutEditing) return;
           e.preventDefault();
           this.dom.btnTouchDash.classList.add('pressed');
           if (this.mode === 'playing') this.triggerDash();
@@ -365,6 +389,7 @@
 
       if (this.dom.btnTouchSkill) {
         this.dom.btnTouchSkill.addEventListener('touchstart', (e) => {
+          if (this.layoutEditing) return;
           e.preventDefault();
           this.dom.btnTouchSkill.classList.add('pressed');
           if (this.mode === 'playing') this.triggerMainSkill();
@@ -373,6 +398,211 @@
         this.dom.btnTouchSkill.addEventListener('touchend', endSkill);
         this.dom.btnTouchSkill.addEventListener('touchcancel', endSkill);
       }
+    }
+
+    loadTouchLayout() {
+      const fallback = {
+        dash: { ...DEFAULT_TOUCH_LAYOUT.dash },
+        skill: { ...DEFAULT_TOUCH_LAYOUT.skill }
+      };
+      try {
+        const raw = localStorage.getItem(TOUCH_LAYOUT_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        for (const key of ['dash', 'skill']) {
+          const item = parsed && parsed[key];
+          if (item && typeof item === 'object') {
+            if (Number.isFinite(item.right)) fallback[key].right = item.right;
+            if (Number.isFinite(item.bottom)) fallback[key].bottom = item.bottom;
+            if (Number.isFinite(item.size)) fallback[key].size = item.size;
+            if (Number.isFinite(item.opacity)) fallback[key].opacity = item.opacity;
+          }
+        }
+      } catch (_e) {}
+      return fallback;
+    }
+
+    clampButtonLayout(cfg) {
+      const size = Math.max(42, Math.min(116, Math.round(cfg.size)));
+      const maxRight = Math.max(8, window.innerWidth - size - 8);
+      const maxBottom = Math.max(8, window.innerHeight - size - 8);
+      cfg.size = size;
+      cfg.right = Math.max(8, Math.min(maxRight, Math.round(cfg.right)));
+      cfg.bottom = Math.max(8, Math.min(maxBottom, Math.round(cfg.bottom)));
+      cfg.opacity = Math.max(0.45, Math.min(1.0, Number(cfg.opacity) || 0.86));
+    }
+
+    applyTouchLayout() {
+      const pairs = [
+        ['dash', this.dom.btnTouchDash, this.dom.touchDashIcon, this.dom.touchDashText],
+        ['skill', this.dom.btnTouchSkill, this.dom.touchSkillIcon, this.dom.touchSkillText]
+      ];
+      for (const [key, btn, icon, label] of pairs) {
+        if (!btn) continue;
+        const cfg = this.touchLayout[key];
+        this.clampButtonLayout(cfg);
+        btn.style.right = `${cfg.right}px`;
+        btn.style.bottom = `${cfg.bottom}px`;
+        btn.style.width = `${cfg.size}px`;
+        btn.style.height = `${cfg.size}px`;
+        btn.style.opacity = String(cfg.opacity);
+        if (icon) icon.style.fontSize = `${Math.round(cfg.size * 0.27)}px`;
+        if (label) label.style.fontSize = `${Math.max(9, Math.round(cfg.size * 0.145))}px`;
+      }
+    }
+
+    bindTouchLayoutEditor() {
+      const open = () => this.openTouchLayoutEditor();
+      if (this.dom.btnTouchLayout) this.dom.btnTouchLayout.addEventListener('click', open);
+      if (this.dom.btnPauseLayout) this.dom.btnPauseLayout.addEventListener('click', open);
+      if (this.dom.btnSelectDash) this.dom.btnSelectDash.addEventListener('click', () => this.selectLayoutKey('dash'));
+      if (this.dom.btnSelectSkill) this.dom.btnSelectSkill.addEventListener('click', () => this.selectLayoutKey('skill'));
+      if (this.dom.btnLayoutReset) this.dom.btnLayoutReset.addEventListener('click', () => this.resetTouchLayout());
+      if (this.dom.btnLayoutSave) this.dom.btnLayoutSave.addEventListener('click', () => this.closeTouchLayoutEditor(true));
+
+      if (this.dom.layoutSizeRange) {
+        this.dom.layoutSizeRange.addEventListener('input', () => {
+          const cfg = this.touchLayout[this.layoutSelectedKey];
+          cfg.size = Number(this.dom.layoutSizeRange.value);
+          this.dom.layoutSizeVal.textContent = `${cfg.size}px`;
+          this.applyTouchLayout();
+        });
+      }
+      if (this.dom.layoutOpacityRange) {
+        this.dom.layoutOpacityRange.addEventListener('input', () => {
+          const cfg = this.touchLayout[this.layoutSelectedKey];
+          cfg.opacity = Number(this.dom.layoutOpacityRange.value) / 100;
+          this.dom.layoutOpacityVal.textContent = `${Math.round(cfg.opacity * 100)}%`;
+          this.applyTouchLayout();
+        });
+      }
+
+      // 同时支持触屏与鼠标指针拖拽两个右手按键
+      const bindDrag = (key, btn) => {
+        if (!btn) return;
+        let dragState = null;
+        const startDrag = (clientX, clientY, id) => {
+          this.selectLayoutKey(key);
+          const cfg = this.touchLayout[key];
+          dragState = { id, startX: clientX, startY: clientY, startRight: cfg.right, startBottom: cfg.bottom };
+          btn.classList.add('dragging');
+        };
+        const moveDrag = (clientX, clientY) => {
+          if (!dragState) return;
+          const cfg = this.touchLayout[key];
+          cfg.right = dragState.startRight - (clientX - dragState.startX);
+          cfg.bottom = dragState.startBottom - (clientY - dragState.startY);
+          this.applyTouchLayout();
+        };
+        const endDrag = () => {
+          dragState = null;
+          btn.classList.remove('dragging');
+        };
+
+        btn.addEventListener('touchstart', (e) => {
+          if (!this.layoutEditing) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const t = e.changedTouches[0];
+          if (t) startDrag(t.clientX, t.clientY, t.identifier);
+        }, { passive: false });
+        btn.addEventListener('touchmove', (e) => {
+          if (!this.layoutEditing || !dragState) return;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === dragState.id) {
+              e.preventDefault();
+              e.stopPropagation();
+              moveDrag(t.clientX, t.clientY);
+              break;
+            }
+          }
+        }, { passive: false });
+        btn.addEventListener('touchend', () => { if (this.layoutEditing) endDrag(); });
+        btn.addEventListener('touchcancel', () => { if (this.layoutEditing) endDrag(); });
+
+        btn.addEventListener('pointerdown', (e) => {
+          if (!this.layoutEditing || e.pointerType === 'touch') return;
+          e.preventDefault();
+          e.stopPropagation();
+          startDrag(e.clientX, e.clientY, e.pointerId);
+          btn.setPointerCapture(e.pointerId);
+        });
+        btn.addEventListener('pointermove', (e) => {
+          if (!this.layoutEditing || !dragState || e.pointerType === 'touch' || e.pointerId !== dragState.id) return;
+          moveDrag(e.clientX, e.clientY);
+        });
+        btn.addEventListener('pointerup', (e) => {
+          if (!this.layoutEditing || e.pointerType === 'touch') return;
+          endDrag();
+        });
+      };
+
+      bindDrag('dash', this.dom.btnTouchDash);
+      bindDrag('skill', this.dom.btnTouchSkill);
+    }
+
+    selectLayoutKey(key) {
+      this.layoutSelectedKey = key;
+      const cfg = this.touchLayout[key];
+      if (this.dom.btnSelectDash) this.dom.btnSelectDash.classList.toggle('selected', key === 'dash');
+      if (this.dom.btnSelectSkill) this.dom.btnSelectSkill.classList.toggle('selected', key === 'skill');
+      if (this.dom.btnTouchDash) this.dom.btnTouchDash.classList.toggle('layout-selected', key === 'dash');
+      if (this.dom.btnTouchSkill) this.dom.btnTouchSkill.classList.toggle('layout-selected', key === 'skill');
+      if (this.dom.layoutSizeRange) this.dom.layoutSizeRange.value = String(cfg.size);
+      if (this.dom.layoutSizeVal) this.dom.layoutSizeVal.textContent = `${cfg.size}px`;
+      if (this.dom.layoutOpacityRange) this.dom.layoutOpacityRange.value = String(Math.round(cfg.opacity * 100));
+      if (this.dom.layoutOpacityVal) this.dom.layoutOpacityVal.textContent = `${Math.round(cfg.opacity * 100)}%`;
+    }
+
+    openTouchLayoutEditor() {
+      if (this.layoutEditing) return;
+      this.sound.playSFX('click');
+      this.layoutReturnMode = this.mode;
+      this.layoutEditing = true;
+      if (this.mode === 'playing') {
+        this.mode = 'paused';
+      }
+      this.resetJoystick();
+      this.dom.screenPause.classList.add('hidden');
+      this.dom.screenTitle.classList.add('hidden');
+      if (this.dom.layoutEditor) this.dom.layoutEditor.classList.remove('hidden');
+      if (this.dom.mobileControls) this.dom.mobileControls.classList.add('layout-editing');
+      this.applyTouchLayout();
+      this.selectLayoutKey(this.layoutSelectedKey || 'dash');
+      this.syncMobileControlsVisibility();
+    }
+
+    resetTouchLayout() {
+      this.sound.playSFX('click');
+      this.touchLayout = {
+        dash: { ...DEFAULT_TOUCH_LAYOUT.dash },
+        skill: { ...DEFAULT_TOUCH_LAYOUT.skill }
+      };
+      this.applyTouchLayout();
+      this.selectLayoutKey(this.layoutSelectedKey);
+    }
+
+    closeTouchLayoutEditor(save) {
+      if (!this.layoutEditing) return;
+      this.sound.playSFX('click');
+      if (save) {
+        try { localStorage.setItem(TOUCH_LAYOUT_KEY, JSON.stringify(this.touchLayout)); } catch (_e) {}
+      }
+      this.layoutEditing = false;
+      if (this.dom.layoutEditor) this.dom.layoutEditor.classList.add('hidden');
+      if (this.dom.mobileControls) this.dom.mobileControls.classList.remove('layout-editing');
+      if (this.dom.btnTouchDash) this.dom.btnTouchDash.classList.remove('layout-selected');
+      if (this.dom.btnTouchSkill) this.dom.btnTouchSkill.classList.remove('layout-selected');
+
+      if (this.layoutReturnMode === 'title') {
+        this.mode = 'title';
+        this.dom.screenTitle.classList.remove('hidden');
+      } else if (this.layoutReturnMode === 'playing' || this.layoutReturnMode === 'paused') {
+        this.mode = 'paused';
+        this.dom.screenPause.classList.remove('hidden');
+      }
+      this.syncMobileControlsVisibility();
     }
 
     resetJoystick() {
@@ -393,13 +623,17 @@
 
     syncMobileControlsVisibility() {
       if (!this.dom.mobileControls) return;
-      const show = this.mode === 'playing';
+      const show = this.mode === 'playing' || this.layoutEditing;
       this.dom.mobileControls.classList.toggle('hidden', !show);
       if (!show) this.resetJoystick();
     }
 
     handleKeyDown(e) {
       const code = e.code;
+      if (this.layoutEditing) {
+        if (code === 'Escape') this.closeTouchLayoutEditor(false);
+        return;
+      }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
         if (this.mode === 'playing') e.preventDefault();
       }

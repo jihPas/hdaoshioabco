@@ -356,19 +356,25 @@ body.is-touch-device .mobile-controls:not(.hidden) { display: block; }
   will-change: transform;
 }
 
-/* 右下角双圆形控制键 */
+/* 仅触屏设备可见的功能入口按钮（PC 隐藏） */
+.touch-only-btn { display: none; }
+@media (pointer: coarse), (hover: none) {
+  .touch-only-btn { display: inline-flex; }
+  .btn-stack .touch-only-btn { justify-content: center; }
+}
+body.is-touch-device .touch-only-btn { display: inline-flex; }
+body.is-touch-device .btn-stack .touch-only-btn { justify-content: center; }
+
+/* 右下角双圆形控制键（改为全屏定位层，支持默认内收偏移与自由拖拽） */
 .mobile-actions {
   position: fixed;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
-  width: 158px;
-  height: 154px;
+  inset: 0;
   pointer-events: none;
   touch-action: none;
 }
 
 .touch-btn {
-  position: absolute;
+  position: fixed;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.45);
   color: #f8fafc;
@@ -387,10 +393,10 @@ body.is-touch-device .mobile-controls:not(.hidden) { display: block; }
 
 .touch-btn:active, .touch-btn.pressed { transform: scale(0.91); }
 
-/* 主按键（大圆）：冲刺 / 解算射击 */
+/* 主按键（大圆）：冲刺 / 解算射击（按图二默认放大并向画面内偏移） */
 .touch-dash-btn {
-  right: 2px;
-  bottom: 2px;
+  right: max(46px, calc(env(safe-area-inset-right) + 32px));
+  bottom: max(26px, calc(env(safe-area-inset-bottom) + 16px));
   width: 84px;
   height: 84px;
   background: radial-gradient(circle at 32% 28%, rgba(56, 189, 248, 0.88), rgba(14, 116, 144, 0.86));
@@ -409,13 +415,13 @@ body.is-touch-device .mobile-controls:not(.hidden) { display: block; }
   border-color: rgba(148, 163, 184, 0.55);
 }
 
-/* 技能键（小圆，在主按键左上方）：极星辉域 */
+/* 技能键（小圆，在主按键左上方且留出防误触间距） */
 .touch-skill-btn {
-  left: 4px;
-  top: 6px;
-  width: 64px;
-  height: 64px;
-  opacity: 0.52;
+  right: max(132px, calc(env(safe-area-inset-right) + 118px));
+  bottom: max(96px, calc(env(safe-area-inset-bottom) + 86px));
+  width: 58px;
+  height: 58px;
+  opacity: 0.72;
   background: radial-gradient(circle at 32% 28%, rgba(71, 85, 105, 0.85), rgba(30, 41, 59, 0.88));
   border-color: rgba(203, 213, 225, 0.45);
 }
@@ -547,17 +553,27 @@ body.is-touch-device .mobile-controls:not(.hidden) { display: block; }
   .joy-knob { width: 36px; height: 36px; border-width: 1.5px; }
 
   .mobile-actions {
-    right: max(10px, env(safe-area-inset-right));
-    bottom: max(10px, env(safe-area-inset-bottom));
-    width: 122px;
-    height: 116px;
+    inset: 0;
   }
-  .touch-dash-btn { width: 64px; height: 64px; opacity: 0.84; border-width: 1.5px; }
-  .touch-skill-btn { width: 48px; height: 48px; left: 2px; top: 4px; border-width: 1.5px; }
-  .touch-dash-btn .touch-icon { font-size: 18px; }
-  .touch-skill-btn .touch-icon { font-size: 15px; }
-  .touch-dash-btn .touch-label { font-size: 10px; }
-  .touch-skill-btn .touch-label { font-size: 9.5px; }
+  .touch-dash-btn {
+    right: max(46px, calc(env(safe-area-inset-right) + 32px));
+    bottom: max(26px, calc(env(safe-area-inset-bottom) + 16px));
+    width: 84px;
+    height: 84px;
+    opacity: 0.86;
+    border-width: 1.5px;
+  }
+  .touch-skill-btn {
+    right: max(132px, calc(env(safe-area-inset-right) + 118px));
+    bottom: max(96px, calc(env(safe-area-inset-bottom) + 86px));
+    width: 58px;
+    height: 58px;
+    border-width: 1.5px;
+  }
+  .touch-dash-btn .touch-icon { font-size: 22px; }
+  .touch-skill-btn .touch-icon { font-size: 17px; }
+  .touch-dash-btn .touch-label { font-size: 11px; }
+  .touch-skill-btn .touch-label { font-size: 10px; }
 
   /* 标题栏：极简紧凑底部条，3 难度强制横排，让出 70%+ 3D 视野 */
   .title-dock-screen { bottom: max(6px, env(safe-area-inset-bottom)); padding: 0 8px; }
@@ -603,4 +619,142 @@ body.is-touch-device .model-status-pill.ready {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.55s ease 1.5s, border-color 0.3s ease;
+}
+
+/* =====================================================================
+   移动端触控键位自定义编辑器
+   ===================================================================== */
+.touch-layout-editor {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(5, 8, 20, 0.52);
+  backdrop-filter: blur(2px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: max(8px, env(safe-area-inset-top)) 10px 0;
+  pointer-events: auto;
+}
+
+.layout-toolbar {
+  width: 100%;
+  max-width: 680px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(11, 16, 34, 0.9);
+  border: 1px solid rgba(231, 194, 117, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.layout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.layout-target-tabs {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.layout-tab {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(186, 230, 253, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  color: #dbe2f5;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.layout-tab.selected {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: #7dd3fc;
+  color: #fff;
+}
+
+.layout-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.layout-slider input[type="range"] {
+  width: 82px;
+  accent-color: #7dd3fc;
+}
+
+.layout-slider strong {
+  min-width: 34px;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.layout-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.layout-mini-btn {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.layout-mini-btn.save {
+  border-color: #fff0b8;
+  background: linear-gradient(135deg, #f3cf82, #d49b38);
+  color: #1b1407;
+}
+
+.layout-hint {
+  font-size: 10.5px;
+  color: #bae6fd;
+  text-align: center;
+}
+
+/* 编辑态：摇杆锁定半透明，两个右手按键高亮可拖拽 */
+.mobile-controls.layout-editing {
+  display: block !important;
+  z-index: 46;
+}
+
+.mobile-controls.layout-editing .joystick-zone {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.mobile-controls.layout-editing .touch-btn {
+  border-style: dashed;
+  border-width: 2px;
+  border-color: rgba(186, 230, 253, 0.9);
+  cursor: grab;
+  animation: none !important;
+  transition: box-shadow 0.12s ease, border-color 0.12s ease;
+}
+
+.mobile-controls.layout-editing .touch-btn.layout-selected {
+  border-style: solid;
+  border-color: #fde047;
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.32), 0 0 24px rgba(253, 224, 71, 0.65);
+}
+
+.mobile-controls.layout-editing .touch-btn.dragging {
+  cursor: grabbing;
 }

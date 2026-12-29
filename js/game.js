@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v4.0》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v4.3》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在哈迪斯 3D 俯视角神殿中的体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
@@ -983,16 +983,16 @@
         moonSpirits: [
           {
             _id: this.nextSpiritId++, kind: 'kuuhenki',
-            x: 810, y: 560, vx: 0, vy: 0, radius: 16,
+            x: 770 + Math.cos(0.4) * 59, y: 560 + Math.sin(0.4) * 59, vx: 0, vy: 0, radius: 16,
             detectRadius: 3.0 * PIXELS_PER_METER,
-            anchorX: 810, anchorY: 560, patrolRadius: 34, patrolAngle: 0.4, patrolSpeed: 0.75,
+            anchorX: 770, anchorY: 560, patrolRadius: 59, patrolAngle: 0.4, patrolSpeed: 1.85, orbitDir: 1,
             state: 'patrol', phase: 0.3
           },
           {
             _id: this.nextSpiritId++, kind: 'luonnotar',
-            x: 1345, y: 555, vx: 0, vy: 0, radius: 20,
+            x: 1390 + Math.cos(2.2) * 71, y: 555 + Math.sin(2.2) * 71, vx: 0, vy: 0, radius: 20,
             detectRadius: 3.6 * PIXELS_PER_METER,
-            anchorX: 1345, anchorY: 555, patrolRadius: 38, patrolAngle: 2.2, patrolSpeed: 0.65,
+            anchorX: 1390, anchorY: 555, patrolRadius: 71, patrolAngle: 2.2, patrolSpeed: 1.65, orbitDir: -1,
             state: 'patrol', phase: 1.7
           }
         ],
@@ -1050,16 +1050,16 @@
         moonSpirits: [
           {
             _id: this.nextSpiritId++, kind: 'kuuhenki',
-            x: 810, y: 560, vx: 0, vy: 0, radius: 16,
+            x: 770 + Math.cos(0.4) * 59, y: 560 + Math.sin(0.4) * 59, vx: 0, vy: 0, radius: 16,
             detectRadius: 3.0 * PIXELS_PER_METER,
-            anchorX: 810, anchorY: 560, patrolRadius: 34, patrolAngle: 0.4, patrolSpeed: 0.75,
+            anchorX: 770, anchorY: 560, patrolRadius: 59, patrolAngle: 0.4, patrolSpeed: 1.85, orbitDir: 1,
             state: 'patrol', phase: 0.3
           },
           {
             _id: this.nextSpiritId++, kind: 'luonnotar',
-            x: 1345, y: 555, vx: 0, vy: 0, radius: 20,
+            x: 1390 + Math.cos(2.2) * 71, y: 555 + Math.sin(2.2) * 71, vx: 0, vy: 0, radius: 20,
             detectRadius: 3.6 * PIXELS_PER_METER,
-            anchorX: 1345, anchorY: 555, patrolRadius: 38, patrolAngle: 2.2, patrolSpeed: 0.65,
+            anchorX: 1390, anchorY: 555, patrolRadius: 71, patrolAngle: 2.2, patrolSpeed: 1.65, orbitDir: -1,
             state: 'patrol', phase: 1.7
           }
         ],
@@ -1154,9 +1154,9 @@
         this.updatePlaying(dt);
       } else if (this.mode === 'title' && this.state && this.state.moonSpirits) {
         for (const sp of this.state.moonSpirits) {
-          sp.patrolAngle += dt * (sp.patrolSpeed || 0.7);
-          const nx = sp.anchorX + Math.cos(sp.patrolAngle) * (sp.patrolRadius || 34);
-          const ny = sp.anchorY + Math.sin(sp.patrolAngle) * (sp.patrolRadius || 34);
+          sp.patrolAngle += dt * (sp.patrolSpeed || 1.7) * (sp.orbitDir || 1);
+          const nx = sp.anchorX + Math.cos(sp.patrolAngle) * (sp.patrolRadius || 59);
+          const ny = sp.anchorY + Math.sin(sp.patrolAngle) * (sp.patrolRadius || 59);
           sp.vx = (nx - sp.x) / Math.max(0.001, dt);
           sp.vy = (ny - sp.y) / Math.max(0.001, dt);
           sp.x = nx;
@@ -1998,57 +1998,81 @@
       const p = st.player;
       const c = st.columbina;
       const isLuonnotar = kind === 'luonnotar';
-      // 尽量在玩家视野内生成：哥伦比娅较远时投射到两人连线中景（距玩家 ~7.5m~9.8m + 侧向偏移），并保证距玩家至少 5.2m
-      const dxPC = c.x - p.x;
-      const dyPC = c.y - p.y;
-      const distPC = Math.hypot(dxPC, dyPC) || 1;
-      const ux = dxPC / distPC;
-      const uy = dyPC / distPC;
-      let rawX;
-      let rawY;
-      if (distPC > 340) {
-        const fwd = 225 + Math.random() * 70;
-        const sideSign = Math.random() < 0.5 ? -1 : 1;
-        const sideOff = (66 + Math.random() * 48) * sideSign;
-        rawX = p.x + ux * fwd - uy * sideOff;
-        rawY = p.y + uy * fwd + ux * sideOff;
-      } else {
-        const ang = Math.random() * Math.PI * 2;
-        const dist = 2.4 * PIXELS_PER_METER;
-        rawX = c.x + Math.cos(ang) * dist;
-        rawY = c.y + Math.sin(ang) * dist;
-        const dp = Math.hypot(rawX - p.x, rawY - p.y);
-        if (dp < 156) {
-          const pushAng = dp > 1 ? Math.atan2(rawY - p.y, rawX - p.x) : Math.atan2(uy, ux);
-          rawX = p.x + Math.cos(pushAng) * 168;
-          rawY = p.y + Math.sin(pushAng) * 168;
+      const detectRadius = (isLuonnotar ? 3.6 : 3.0) * PIXELS_PER_METER;
+      const patrolRadius = detectRadius * 0.66;
+      const margin = detectRadius + 36;
+      const obsClearance = patrolRadius + 34;
+      const minPlayerDist = detectRadius + 82;
+      const baseAng = Math.atan2(c.y - p.y, c.x - p.x);
+
+      const clampAnchor = (x, y) => ({
+        x: Math.max(margin, Math.min(WORLD_W - margin, x)),
+        y: Math.max(margin, Math.min(WORLD_H - margin, y))
+      });
+
+      let anchorPos = null;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const isMidrange = attempt < 12;
+        const dist = (isMidrange ? (detectRadius + 125 + Math.random() * 115) : (detectRadius + 135 + Math.random() * 135));
+        const ang = isMidrange ? (baseAng + (Math.random() - 0.5) * 2.1) : (Math.random() * Math.PI * 2);
+        const clamped = clampAnchor(p.x + Math.cos(ang) * dist, p.y + Math.sin(ang) * dist);
+        const nudged = this.nudgeOutOfObstacles(clamped.x, clamped.y, obsClearance);
+        const cand = clampAnchor(nudged.x, nudged.y);
+        const farFromPlayer = Math.hypot(cand.x - p.x, cand.y - p.y) >= minPlayerDist;
+        const farFromOthers = st.moonSpirits.every((s) => Math.hypot((s.anchorX ?? s.x) - cand.x, (s.anchorY ?? s.y) - cand.y) >= 120);
+        if (farFromPlayer && farFromOthers) {
+          anchorPos = cand;
+          break;
         }
+        if (!anchorPos && farFromPlayer) anchorPos = cand;
       }
-      const spawnPos = this.nudgeOutOfObstacles(rawX, rawY, 42);
-      const anchorAng = Math.random() * Math.PI * 2;
-      const anchorOffset = (0.8 + Math.random() * 0.9) * PIXELS_PER_METER;
-      const anchorPos = this.nudgeOutOfObstacles(
-        spawnPos.x + Math.cos(anchorAng) * anchorOffset,
-        spawnPos.y + Math.sin(anchorAng) * anchorOffset,
-        56
-      );
+
+      if (!anchorPos) {
+        const fallback = clampAnchor(p.x + Math.cos(baseAng) * (detectRadius + 120), p.y + Math.sin(baseAng) * (detectRadius + 120));
+        anchorPos = clampAnchor(this.nudgeOutOfObstacles(fallback.x, fallback.y, obsClearance).x, this.nudgeOutOfObstacles(fallback.x, fallback.y, obsClearance).y);
+      }
+
+      // 绝对兜底：保证领地圆心严格位于桑多涅感应圈外，绝不出生即贴脸追击
+      const dAnchorP = Math.hypot(anchorPos.x - p.x, anchorPos.y - p.y);
+      if (dAnchorP < detectRadius + 75) {
+        let pushAng = dAnchorP > 1 ? Math.atan2(anchorPos.y - p.y, anchorPos.x - p.x) : Math.atan2(WORLD_H * 0.5 - p.y, WORLD_W * 0.5 - p.x);
+        const cand1 = clampAnchor(p.x + Math.cos(pushAng) * (detectRadius + 95), p.y + Math.sin(pushAng) * (detectRadius + 95));
+        if (Math.hypot(cand1.x - p.x, cand1.y - p.y) < detectRadius + 75) {
+          pushAng = Math.atan2(WORLD_H * 0.5 - p.y, WORLD_W * 0.5 - p.x);
+          anchorPos = clampAnchor(p.x + Math.cos(pushAng) * (detectRadius + 115), p.y + Math.sin(pushAng) * (detectRadius + 115));
+        } else {
+          anchorPos = cand1;
+        }
+        const nudgedFinal = this.nudgeOutOfObstacles(anchorPos.x, anchorPos.y, obsClearance);
+        anchorPos = clampAnchor(nudgedFinal.x, nudgedFinal.y);
+      }
+
+      const orbitDir = Math.random() < 0.5 ? 1 : -1;
+      const patrolAngle = Math.random() * Math.PI * 2;
+      const patrolSpeed = (isLuonnotar ? 1.65 : 1.90) + Math.random() * 0.32;
+      const startX = anchorPos.x + Math.cos(patrolAngle) * patrolRadius;
+      const startY = anchorPos.y + Math.sin(patrolAngle) * patrolRadius;
+      const initSpd = patrolRadius * patrolSpeed;
+
       const sp = {
         _id: this.nextSpiritId++,
         kind: isLuonnotar ? 'luonnotar' : 'kuuhenki',
-        x: spawnPos.x,
-        y: spawnPos.y,
-        vx: 0,
-        vy: 0,
+        x: startX,
+        y: startY,
+        vx: -Math.sin(patrolAngle) * orbitDir * initSpd,
+        vy: Math.cos(patrolAngle) * orbitDir * initSpd,
         radius: isLuonnotar ? 20 : 16,
-        detectRadius: (isLuonnotar ? 3.6 : 3.0) * PIXELS_PER_METER,
+        detectRadius,
         moveSpeed: isLuonnotar ? 202 : 182,
         slowFactor: isLuonnotar ? 0.70 : 0.78,
         slowDuration: isLuonnotar ? 3.0 : 2.5,
         anchorX: anchorPos.x,
         anchorY: anchorPos.y,
-        patrolRadius: (1.6 + Math.random() * 0.8) * PIXELS_PER_METER,
-        patrolAngle: Math.random() * Math.PI * 2,
-        patrolSpeed: 0.68 + Math.random() * 0.34,
+        patrolRadius,
+        patrolAngle,
+        patrolSpeed,
+        orbitDir,
+        spawnGrace: 0.65,
         state: 'patrol',
         idleTimer: 0,
         chaseTimer: 0,
@@ -2061,8 +2085,8 @@
         phase: Math.random() * Math.PI * 2
       };
       st.moonSpirits.push(sp);
-      // 仅用冰蓝扩散波纹与星尘表达召唤，月灵自身绝不说话
-      st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 10, maxR: sp.detectRadius * 0.9, speed: 185, color: '#7dd3fc' });
+      // 仅用地面领地扩散波纹与星尘表达召唤，月灵自身绝不说话
+      st.interferenceWaves.push({ x: anchorPos.x, y: anchorPos.y, r: 10, maxR: detectRadius, speed: 195, color: isLuonnotar ? '#fef08a' : '#7dd3fc' });
       this.spawnBurst(sp.x, sp.y, '#bae6fd', 10, 95);
     }
 
@@ -2132,27 +2156,29 @@
         }
 
         if (sp.state === 'patrol') {
-          sp.patrolAngle += dt * sp.patrolSpeed;
+          if (sp.spawnGrace > 0) sp.spawnGrace = Math.max(0, sp.spawnGrace - dt);
+          const dir = sp.orbitDir || 1;
+          sp.patrolAngle += dt * sp.patrolSpeed * dir;
           const targetX = sp.anchorX + Math.cos(sp.patrolAngle) * sp.patrolRadius;
           const targetY = sp.anchorY + Math.sin(sp.patrolAngle) * sp.patrolRadius;
-          const dx = targetX - sp.x;
-          const dy = targetY - sp.y;
-          const d = Math.hypot(dx, dy) || 1;
-          const moveSpd = Math.min(82, d * 2.4);
-          sp.vx = (dx / d) * moveSpd;
-          sp.vy = (dy / d) * moveSpd;
-          sp.x += sp.vx * dt;
-          sp.y += sp.vy * dt;
+          const prevX = sp.x;
+          const prevY = sp.y;
+          const follow = 1 - Math.exp(-14 * dt);
+          sp.x += (targetX - sp.x) * follow;
+          sp.y += (targetY - sp.y) * follow;
           this.resolveArenaAndObstacles(sp);
+          sp.vx = (sp.x - prevX) / Math.max(0.001, dt);
+          sp.vy = (sp.y - prevY) / Math.max(0.001, dt);
 
           sp.idleTimer += dt;
-          const pDist = Math.hypot(p.x - sp.x, p.y - sp.y);
-          if (pDist <= sp.detectRadius) {
+          // 只有等待保护期结束且桑多涅踏入地面标定的固定感应圈（anchorX, anchorY）内，才打破绕圈开始追击
+          const distToZone = Math.hypot(p.x - sp.anchorX, p.y - sp.anchorY);
+          if ((sp.spawnGrace || 0) <= 0 && distToZone <= sp.detectRadius) {
             sp.state = 'chase';
             sp.idleTimer = 0;
             sp.chaseTimer = 0;
             sp.chaseLimit = 5.0 + Math.random() * 3.0;
-            st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 8, maxR: sp.detectRadius * 0.72, speed: 210, color: '#f9a8d4' });
+            st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 8, maxR: sp.detectRadius * 0.75, speed: 210, color: '#f9a8d4' });
           } else if (sp.idleTimer >= 15.0) {
             this.enterSpiritVanish(sp);
           }

@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v4.0》哈迪斯风格 3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v4.3》哈迪斯风格 3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -2703,12 +2703,87 @@
       );
       lCloakPetalGeo.scale(0.95, 1.0, 0.48);
 
+      const createSpiritZoneTexture = (isLuonnotar) => {
+        if (typeof document === 'undefined' || !document.createElement) return null;
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext && c.getContext('2d');
+        if (!g) return null;
+        const cx = 128;
+        const cy = 128;
+
+        // 径向柔光领地底衬
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, 123);
+        if (isLuonnotar) {
+          grad.addColorStop(0.0, 'rgba(253, 224, 71, 0.05)');
+          grad.addColorStop(0.72, 'rgba(192, 132, 252, 0.12)');
+          grad.addColorStop(0.92, 'rgba(254, 240, 138, 0.32)');
+          grad.addColorStop(0.98, 'rgba(254, 249, 195, 0.46)');
+          grad.addColorStop(1.0, 'rgba(254, 249, 195, 0.0)');
+        } else {
+          grad.addColorStop(0.0, 'rgba(56, 189, 248, 0.05)');
+          grad.addColorStop(0.72, 'rgba(56, 189, 248, 0.11)');
+          grad.addColorStop(0.92, 'rgba(125, 211, 252, 0.30)');
+          grad.addColorStop(0.98, 'rgba(186, 230, 253, 0.42)');
+          grad.addColorStop(1.0, 'rgba(186, 230, 253, 0.0)');
+        }
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(cx, cy, 123, 0, Math.PI * 2);
+        g.fill();
+
+        // 外层实线感应边界圈
+        g.strokeStyle = isLuonnotar ? 'rgba(254, 240, 138, 0.94)' : 'rgba(186, 230, 253, 0.92)';
+        g.lineWidth = 4.2;
+        g.beginPath();
+        g.arc(cx, cy, 119, 0, Math.PI * 2);
+        g.stroke();
+
+        // 内层细符文虚线圈
+        g.save();
+        g.strokeStyle = isLuonnotar ? 'rgba(249, 168, 212, 0.52)' : 'rgba(224, 242, 254, 0.46)';
+        g.lineWidth = 1.6;
+        g.setLineDash([5, 9]);
+        g.beginPath();
+        g.arc(cx, cy, 106, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+
+        // 绕圈巡游轨道虚线（r=79 ≈ 0.66 * 120，严格对应 patrolRadius = detectRadius * 0.66）
+        g.save();
+        g.strokeStyle = isLuonnotar ? 'rgba(253, 224, 71, 0.65)' : 'rgba(125, 211, 252, 0.62)';
+        g.lineWidth = 2.6;
+        g.setLineDash([14, 10]);
+        g.beginPath();
+        g.arc(cx, cy, 79, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+
+        // 四个方位菱形星标
+        g.setLineDash([]);
+        g.fillStyle = isLuonnotar ? '#fef9c3' : '#f0f9ff';
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          const mx = cx + Math.cos(a) * 119;
+          const my = cy + Math.sin(a) * 119;
+          g.save();
+          g.translate(mx, my);
+          g.rotate(a + Math.PI / 4);
+          g.fillRect(-4.5, -4.5, 9, 9);
+          g.restore();
+        }
+        return new THREE.CanvasTexture(c);
+      };
+
       this._spiritRes = {
         haloTex: createMoonHaloTexture(),
         contactTex: this.contactShadowTex || (this.contactShadowTex = createContactShadowTexture()),
         starrySkirtTex,
-        detectRingGeo: new THREE.RingGeometry(0.94, 1.0, 40),
-        detectFillGeo: new THREE.CircleGeometry(0.96, 32),
+        zoneTexKuu: createSpiritZoneTexture(false),
+        zoneTexLuon: createSpiritZoneTexture(true),
+        detectRingGeo: new THREE.RingGeometry(0.955, 1.0, 48),
+        detectFillGeo: new THREE.PlaneGeometry(2.0, 2.0),
         shadowGeo: new THREE.PlaneGeometry(1.35, 1.35),
         // 普通月灵
         kHeadGeo: new THREE.SphereGeometry(0.25, 20, 16),
@@ -2767,19 +2842,21 @@
       if (isLuonnotar) shadow.scale.setScalar(1.38);
       root.add(shadow);
 
-      // 统一地面 3m / 3.6m 感应圈
+      // 统一地面 3m / 3.6m 固定领地感应圈（巡游时钉死在地面 anchor 处）
       const detectRadiusUnits = isLuonnotar ? 3.6 : 3.0;
       const detectRing = new THREE.Group();
-      detectRing.position.y = 0.045;
+      detectRing.position.y = 0.055;
       detectRing.scale.setScalar(detectRadiusUnits);
       const detectRingMat = new THREE.MeshBasicMaterial({
-        color: isLuonnotar ? 0xbae6fd : 0x7dd3fc,
-        transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false,
+        color: isLuonnotar ? 0xfef08a : 0x7dd3fc,
+        transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false,
         blending: THREE.AdditiveBlending
       });
       detectRingMat.userData.outlineParameters = noOutline;
       const detectFillMat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false
+        map: isLuonnotar ? res.zoneTexLuon : res.zoneTexKuu,
+        color: 0xffffff,
+        transparent: true, opacity: 0.80, side: THREE.DoubleSide, depthWrite: false
       });
       detectFillMat.userData.outlineParameters = noOutline;
       const dRing = new THREE.Mesh(res.detectRingGeo, detectRingMat);
@@ -3054,6 +3131,10 @@
 
         const p3 = worldTo3D(sp.x, sp.y);
         h.root.position.set(p3.x, 0, p3.z);
+        const axWorld = (sp.anchorX !== undefined) ? sp.anchorX : sp.x;
+        const ayWorld = (sp.anchorY !== undefined) ? sp.anchorY : sp.y;
+        const a3 = worldTo3D(axWorld, ayWorld);
+        const zoneRadiusUnits = sp.detectRadius ? (sp.detectRadius / PX_PER_UNIT) : h.detectRadiusUnits;
 
         // 平滑朝向移动方向（wobble/vanish 时轻轻面向镜头方便观赏歪头摇摆姿态）
         const spd = Math.hypot(sp.vx || 0, sp.vy || 0);
@@ -3071,25 +3152,34 @@
         const phase = sp.phase || 0;
         let opacityMult = 1.0;
         let emissiveMult = 1.0;
-        let ringScale = h.detectRadiusUnits;
-        let ringOp = 0.18;
-        let fillOp = 0.032;
-        let ringColor = 0x7dd3fc;
+        let ringScale = zoneRadiusUnits;
+        let ringOp = 0.64;
+        let fillOp = 0.80;
+        let ringColor = h.kind === 'luonnotar' ? 0xfef08a : 0x7dd3fc;
 
         if (sp.state === 'patrol') {
-          h.bodyGroup.position.y = h.baseHoverY + Math.sin(t * 2.6 + phase) * 0.10;
-          h.bodyGroup.rotation.x = 0.03 * Math.sin(t * 1.8 + phase);
-          h.bodyGroup.rotation.z = 0.05 * Math.sin(t * 1.7 + phase);
+          const orbitDir = sp.orbitDir || 1;
+          // 领地感应圈固定在地面 anchor 处，不随月灵漂移
+          h.detectRing.position.set(a3.x - p3.x, 0.055, a3.z - p3.z);
+          h.detectRing.rotation.y = t * 0.36 * orbitDir;
+          ringScale = zoneRadiusUnits;
+          ringColor = h.kind === 'luonnotar' ? 0xfef08a : 0x7dd3fc;
+          ringOp = 0.64 + Math.sin(t * 2.8 + phase) * 0.12;
+          fillOp = 0.80 + Math.sin(t * 2.8 + phase) * 0.08;
+
+          h.bodyGroup.position.y = h.baseHoverY + Math.sin(t * 3.0 + phase) * 0.10;
+          h.bodyGroup.rotation.x = 0.11 + 0.03 * Math.sin(t * 2.2 + phase);
+          h.bodyGroup.rotation.z = -0.14 * orbitDir + 0.04 * Math.sin(t * 2.2 + phase);
           h.bodyGroup.scale.set(1, 1, 1);
-          h.headGroup.rotation.z = 0.04 * Math.sin(t * 1.5 + phase);
-          h.leftEar.rotation.z = -h.baseEarSplay - Math.sin(t * 2.2 + phase) * 0.08;
-          h.rightEar.rotation.z = h.baseEarSplay + Math.sin(t * 2.2 + phase) * 0.08;
-          h.leftEar.rotation.x = Math.sin(t * 1.9 + phase) * 0.06;
-          h.rightEar.rotation.x = Math.sin(t * 1.9 + phase) * 0.06;
-          h.topEars.rotation.z = Math.sin(t * 2.4 + phase) * 0.05;
-          ringOp = 0.17 + Math.sin(t * 2.6 + phase) * 0.05;
-          fillOp = 0.03;
+          h.headGroup.rotation.z = -0.05 * orbitDir + 0.04 * Math.sin(t * 1.8 + phase);
+          h.leftEar.rotation.z = -h.baseEarSplay - Math.sin(t * 2.8 + phase) * 0.09;
+          h.rightEar.rotation.z = h.baseEarSplay + Math.sin(t * 2.8 + phase) * 0.09;
+          h.leftEar.rotation.x = -0.14 + Math.sin(t * 2.4 + phase) * 0.06;
+          h.rightEar.rotation.x = -0.14 - Math.sin(t * 2.4 + phase) * 0.06;
+          h.topEars.rotation.z = Math.sin(t * 2.8 + phase) * 0.06;
         } else if (sp.state === 'chase') {
+          h.detectRing.position.set(0, 0.055, 0);
+          h.detectRing.rotation.y = -t * 1.4;
           h.bodyGroup.position.y = h.baseHoverY + 0.04 + Math.sin(t * 5.2 + phase) * 0.09;
           h.bodyGroup.rotation.x = 0.24;
           h.bodyGroup.rotation.z = Math.sin(t * 5.0 + phase) * 0.06;
@@ -3101,12 +3191,13 @@
           h.rightEar.rotation.x = -0.34 - Math.sin(t * 7.2 + phase) * 0.08;
           h.topEars.rotation.z = Math.sin(t * 6.5 + phase) * 0.07;
           emissiveMult = 1.32;
-          ringScale = h.detectRadiusUnits * (0.86 + Math.sin(t * 7.5 + phase) * 0.05);
-          ringOp = 0.34 + Math.sin(t * 7.5 + phase) * 0.10;
-          fillOp = 0.065;
+          ringScale = 1.15 + Math.sin(t * 7.5 + phase) * 0.08;
+          ringOp = 0.52 + Math.sin(t * 7.5 + phase) * 0.12;
+          fillOp = 0.34;
           ringColor = (Math.sin(t * 6.0 + phase) > 0) ? 0xf9a8d4 : 0x7dd3fc;
         } else if (sp.state === 'wobble') {
           // 停止追击放弃：明显歪头大幅左右摇摆 + Q 弹挤压 + 相位滞后甩耳 + 感应圈消失
+          h.detectRing.position.set(0, 0.055, 0);
           const wt = t * 7.5 + phase;
           const sway = Math.sin(wt) * 0.36;
           const earLag = Math.sin(wt - 0.85) * 0.30;
@@ -3121,11 +3212,12 @@
           h.leftEar.rotation.x = Math.cos(wt - 0.85) * 0.14;
           h.rightEar.rotation.x = -Math.cos(wt - 0.85) * 0.14;
           h.topEars.rotation.z = Math.sin(wt - 0.35) * 0.22;
-          ringScale = h.detectRadiusUnits * 0.35;
-          ringOp = 0.02;
+          ringScale = zoneRadiusUnits * 0.35;
+          ringOp = 0.0;
           fillOp = 0.0;
           emissiveMult = 0.92;
         } else if (sp.state === 'bounce') {
+          h.detectRing.position.set(0, 0.055, 0);
           const bt = Math.max(0, Math.min(1, (1.2 - (sp.stateTimer || 0)) / 1.2));
           const damp = Math.exp(-bt * 4.5);
           const boing = Math.sin(bt * 24.0) * 0.24 * damp;
@@ -3135,18 +3227,19 @@
           h.bodyGroup.scale.set(1.0 + boing, 1.0 - boing, 1.0 + boing * 0.4);
           h.leftEar.rotation.z = -h.baseEarSplay - 0.24 * damp;
           h.rightEar.rotation.z = h.baseEarSplay + 0.24 * damp;
-          ringScale = h.detectRadiusUnits * 0.42;
+          ringScale = zoneRadiusUnits * 0.42;
           ringOp = 0.0;
           fillOp = 0.0;
           emissiveMult = 1.25;
         } else if (sp.state === 'vanish') {
+          h.detectRing.position.set(0, 0.055, 0);
           const vp = Math.max(0, Math.min(1, sp.vanishProgress || 0));
           opacityMult = Math.max(0, 1.0 - vp);
           const sc = 1.0 - vp * 0.72;
           h.bodyGroup.position.y = h.baseHoverY + vp * 0.65;
           h.bodyGroup.scale.setScalar(sc);
           h.bodyGroup.rotation.z = Math.sin(t * 6.0 + phase) * 0.14;
-          ringScale = h.detectRadiusUnits * (1.0 - vp * 0.65);
+          ringScale = zoneRadiusUnits * (1.0 - vp * 0.65);
           ringOp = 0.0;
           fillOp = 0.0;
         }

@@ -30,6 +30,8 @@
     dash: { right: 46, bottom: 26, size: 84, opacity: 0.86 },
     skill: { right: 132, bottom: 96, size: 58, opacity: 0.86 }
   };
+  const WORLD_W = 2160;
+  const WORLD_H = 1296;
   const PIXELS_PER_METER = 30;
   // 脚底光环可见半径 (~1.05 3D 单位 = 31.5px) + 外扩 3m 磁铁拾取范围
   const FOOT_RING_RADIUS = 1.05 * PIXELS_PER_METER;
@@ -144,7 +146,7 @@
       this.records = this.loadRecords();
 
       this.keys = new Set();
-      this.pointer = { active: false, worldX: 720, worldY: 432 };
+      this.pointer = { active: false, worldX: WORLD_W * 0.5, worldY: WORLD_H * 0.5 };
 
       // 移动端触屏设备自动检测与多点触控摇杆状态
       this.isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -161,9 +163,11 @@
         maxRadius: 46
       };
       this.obstacles = [
-        { x: 396, y: 282, r: 46, spin: 0.35 },
-        { x: 1044, y: 282, r: 46, spin: -0.35 },
-        { x: 720, y: 606, r: 48, spin: 0.28 }
+        { x: 540, y: 360, r: 48, spin: 0.36 },
+        { x: 1620, y: 360, r: 48, spin: -0.36 },
+        { x: 600, y: 940, r: 50, spin: -0.30 },
+        { x: 1560, y: 940, r: 50, spin: 0.30 },
+        { x: 1080, y: 980, r: 46, spin: 0.26 }
       ];
 
       this.cacheDOM();
@@ -751,7 +755,7 @@
         grazeCount: 0,
         screenShake: 0,
         player: {
-          x: 615, y: 440, vx: 0, vy: 0, radius: 18, walkPhase: 0,
+          x: 960, y: 655, vx: 0, vy: 0, radius: 18, walkPhase: 0,
           facingX: 1, facingY: 0,
           hp: 3, maxHp: 3, invulnTimer: 0, dashCooldown: 0, dashMaxCooldown: 2.2,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
@@ -759,7 +763,7 @@
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
-          x: 825, y: 410, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
+          x: 1200, y: 625, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
         },
         polarDomain: null,
         crystalTraps: [],
@@ -767,7 +771,7 @@
         portalPair: null,
         ambushPortal: null,
         activeDebuff: null,
-        pickups: [{ kind: 'gear', x: 520, y: 310, phase: 0.4 }, { kind: 'gear', x: 920, y: 540, phase: 2.1 }],
+        pickups: [{ kind: 'gear', x: 820, y: 500, phase: 0.4 }, { kind: 'gear', x: 1340, y: 760, phase: 2.1 }],
         particles: [],
         afterimages: [],
         interferenceWaves: [],
@@ -794,7 +798,7 @@
         grazeCooldown: 0,
         screenShake: 0,
         player: {
-          x: 340, y: 432, vx: 0, vy: 0, radius: 18, walkPhase: 0,
+          x: 560, y: 648, vx: 0, vy: 0, radius: 18, walkPhase: 0,
           facingX: 1, facingY: 0,
           hp: maxHp, maxHp, invulnTimer: 0.8, dashCooldown: 0, dashMaxCooldown: 2.2,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
@@ -802,7 +806,7 @@
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
-          x: 1100, y: 432, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
+          x: 1600, y: 648, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
         },
         polarDomain: null,
         crystalTraps: [],
@@ -1106,12 +1110,12 @@
     }
 
     spawnPortalPair() {
-      const margin = 135;
-      const leftY = margin + Math.random() * (864 - margin * 2);
-      const rightY = Math.max(margin, Math.min(864 - margin, 864 - leftY + (Math.random() - 0.5) * 160));
+      const margin = 150;
+      const leftY = margin + Math.random() * (WORLD_H - margin * 2);
+      const rightY = Math.max(margin, Math.min(WORLD_H - margin, WORLD_H - leftY + (Math.random() - 0.5) * 220));
       this.state.portalPair = {
-        a: this.nudgeOutOfObstacles(margin + Math.random() * 260, leftY, 52),
-        b: this.nudgeOutOfObstacles(1440 - margin - Math.random() * 260, rightY, 52),
+        a: this.nudgeOutOfObstacles(margin + Math.random() * 340, leftY, 56),
+        b: this.nudgeOutOfObstacles(WORLD_W - margin - Math.random() * 340, rightY, 56),
         radius: 28, cooldown: 0, lockTarget: null
       };
     }
@@ -1131,8 +1135,8 @@
           if (Math.hypot(p.vx, p.vy) < 15) angle = Math.atan2(p.y - c.y, p.x - c.x);
           const off = angle + (Math.random() - 0.5) * 0.9;
           const safeExit = this.nudgeOutOfObstacles(
-            Math.max(80, Math.min(1360, p.x + Math.cos(off) * 165)),
-            Math.max(80, Math.min(784, p.y + Math.sin(off) * 165)), 40
+            Math.max(80, Math.min(WORLD_W - 80, p.x + Math.cos(off) * 165)),
+            Math.max(80, Math.min(WORLD_H - 80, p.y + Math.sin(off) * 165)), 40
           );
           st.ambushPortal = { fromX: c.x, fromY: c.y, toX: safeExit.x, toY: safeExit.y, elapsed: 0, telegraphDuration: 1.25 };
           c.channeling = true;
@@ -1271,12 +1275,12 @@
     }
 
     spawnCrystalTraps() {
-      const st = this.state, p = st.player, margin = 110;
+      const st = this.state, p = st.player, margin = 130;
       for (let t = 0; t < CRYSTAL_TRAP_COUNT; t++) {
-        let pos = { x: 260 + t * 420, y: 432 };
+        let pos = { x: 420 + t * 660, y: WORLD_H * 0.5 };
         for (let attempt = 0; attempt < 30; attempt++) {
-          const cand = this.nudgeOutOfObstacles(margin + Math.random() * (1440 - margin * 2), margin + Math.random() * (864 - margin * 2), 58);
-          if (Math.hypot(cand.x - p.x, cand.y - p.y) >= 115 && st.crystalTraps.every((tr) => Math.hypot(tr.x - cand.x, tr.y - cand.y) >= 150)) {
+          const cand = this.nudgeOutOfObstacles(margin + Math.random() * (WORLD_W - margin * 2), margin + Math.random() * (WORLD_H - margin * 2), 58);
+          if (Math.hypot(cand.x - p.x, cand.y - p.y) >= 135 && st.crystalTraps.every((tr) => Math.hypot(tr.x - cand.x, tr.y - cand.y) >= 180)) {
             pos = cand; break;
           }
         }
@@ -1391,11 +1395,11 @@
     }
 
     spawnPickup(kind) {
-      const margin = 95;
-      let pos = { x: 720, y: 432 };
-      for (let i = 0; i < 12; i++) {
-        const cand = this.nudgeOutOfObstacles(margin + Math.random() * (1440 - margin * 2), margin + Math.random() * (864 - margin * 2), 36);
-        if (Math.hypot(cand.x - this.state.player.x, cand.y - this.state.player.y) > 130) { pos = cand; break; }
+      const margin = 110;
+      let pos = { x: WORLD_W * 0.5, y: WORLD_H * 0.5 };
+      for (let i = 0; i < 16; i++) {
+        const cand = this.nudgeOutOfObstacles(margin + Math.random() * (WORLD_W - margin * 2), margin + Math.random() * (WORLD_H - margin * 2), 36);
+        if (Math.hypot(cand.x - this.state.player.x, cand.y - this.state.player.y) > 150) { pos = cand; break; }
       }
       this.state.pickups.push({ kind, x: pos.x, y: pos.y, phase: Math.random() * Math.PI * 2 });
     }
@@ -1474,9 +1478,9 @@
     }
 
     resolveArenaAndObstacles(entity) {
-      const r = entity.radius, pad = 20 + r;
-      if (entity.x < pad) entity.x = pad; if (entity.x > 1440 - pad) entity.x = 1440 - pad;
-      if (entity.y < pad) entity.y = pad; if (entity.y > 864 - pad) entity.y = 864 - pad;
+      const r = entity.radius, pad = 24 + r;
+      if (entity.x < pad) entity.x = pad; if (entity.x > WORLD_W - pad) entity.x = WORLD_W - pad;
+      if (entity.y < pad) entity.y = pad; if (entity.y > WORLD_H - pad) entity.y = WORLD_H - pad;
       for (const obs of this.obstacles) {
         const dx = entity.x - obs.x, dy = entity.y - obs.y, dist = Math.hypot(dx, dy), minD = obs.r + r;
         if (dist < minD) {
@@ -1495,7 +1499,7 @@
           rx = obs.x + Math.cos(ang) * minD; ry = obs.y + Math.sin(ang) * minD;
         }
       }
-      return { x: Math.max(60, Math.min(1380, rx)), y: Math.max(60, Math.min(804, ry)) };
+      return { x: Math.max(60, Math.min(WORLD_W - 60, rx)), y: Math.max(60, Math.min(WORLD_H - 60, ry)) };
     }
 
     spawnBurst(x, y, color, count = 14, maxSpeed = 140) {

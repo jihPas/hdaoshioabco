@@ -3,17 +3,17 @@
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
- * - 坐标系：逻辑战场 1440×864 px <=> 3D 世界 48.0×28.8（1m = 30px = 1.0 3D 单位）
+ * - 坐标系：逻辑战场 2160×1296 px <=> 3D 世界 72.0×43.2（1m = 30px = 1.0 3D 单位）
  * - 若直接双击 file:// 打开导致浏览器阻止加载 PMX，会自动降级为 3D 立绘立牌并提示运行 `双击启动游戏.bat`
  */
 (function () {
   'use strict';
 
-  const WORLD_W = 1440;
-  const WORLD_H = 864;
+  const WORLD_W = 2160;
+  const WORLD_H = 1296;
   const PX_PER_UNIT = 30; // 1m = 30px = 1.0 3D unit
-  const ARENA_W = WORLD_W / PX_PER_UNIT; // 48
-  const ARENA_H = WORLD_H / PX_PER_UNIT; // 28.8
+  const ARENA_W = WORLD_W / PX_PER_UNIT; // 72.0
+  const ARENA_H = WORLD_H / PX_PER_UNIT; // 43.2
 
   // 未来添加其他官方 PMX 模型时，只需在此处追加一行配置
   const MODEL_MANIFEST = {
@@ -64,23 +64,32 @@
 
   function createArenaFloorTexture() {
     const c = document.createElement('canvas');
-    c.width = 1024;
-    c.height = 614;
+    c.width = 1536;
+    c.height = 922;
     const ctx = c.getContext('2d');
+    const cx = c.width * 0.5;
+    const cy = c.height * 0.5;
 
-    // 银月之庭：温润磨砂毛玻璃/雾面月石基底（拉开与亮色掉落物的明度反差）
-    const bg = ctx.createRadialGradient(512, 307, 24, 512, 307, 560);
-    bg.addColorStop(0, '#6a82ad');
-    bg.addColorStop(0.28, '#4a6494');
-    bg.addColorStop(0.62, '#2b3f6b');
-    bg.addColorStop(1, '#182442');
+    // 银月之庭：温润磨砂暗蓝洞窟月石基底（拉开与金色齿轮/净化铃/月结晶陷阱的明度反差）
+    ctx.fillStyle = '#0d152d';
+    ctx.fillRect(0, 0, c.width, c.height);
+    const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, 860);
+    bg.addColorStop(0, '#5c75a3');
+    bg.addColorStop(0.28, '#405a8a');
+    bg.addColorStop(0.58, '#24365e');
+    bg.addColorStop(0.82, '#131e3b');
+    bg.addColorStop(1, '#0d152d');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, c.width, c.height);
 
-    // 细腻月光石砖纹理
-    ctx.strokeStyle = 'rgba(219, 234, 254, 0.08)';
+    // 中心区细腻月光石砖纹理（向四周自然淡出，消除硬矩形地板感）
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 490, 310, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(219, 234, 254, 0.055)';
     ctx.lineWidth = 1.4;
-    const tile = 64;
+    const tile = 72;
     for (let x = 0; x <= c.width; x += tile) {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke();
     }
@@ -90,46 +99,99 @@
     for (let ix = 0; ix < Math.ceil(c.width / tile); ix++) {
       for (let iy = 0; iy < Math.ceil(c.height / tile); iy++) {
         if ((ix + iy) % 2 === 0) {
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.025)';
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.018)';
           ctx.fillRect(ix * tile + 2, iy * tile + 2, tile - 4, tile - 4);
         }
       }
     }
-
-    // 蜿蜒柔和的幽蓝月光浅溪（低透明柔光，不抢掉落物辨识度）
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0, 420);
-    ctx.bezierCurveTo(220, 340, 390, 455, 560, 320);
-    ctx.bezierCurveTo(720, 200, 860, 270, c.width, 190);
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.12)';
-    ctx.lineWidth = 54;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.06)';
-    ctx.lineWidth = 22;
-    ctx.stroke();
     ctx.restore();
 
-    // 中心浅水池（压低高光透明度至 0.15 以下，保留柔和月相质感不刺眼）
-    const cx = 512, cy = 307;
+    // 柔和荧光花丛地面晕染（沿水岸与边缘分布，衬托 3D 荧光花海）
+    const glowSpots = [
+      [190, 740, 210], [420, 720, 180], [1160, 720, 220], [1360, 560, 210],
+      [210, 240, 200], [560, 130, 210], [980, 130, 210], [1340, 210, 220],
+      [620, 625, 160], [990, 445, 175], [340, 505, 150], [1230, 320, 165]
+    ];
+    for (const [gx, gy, gr] of glowSpots) {
+      const hg = ctx.createRadialGradient(gx, gy, 10, gx, gy, gr);
+      hg.addColorStop(0, 'rgba(56, 189, 248, 0.11)');
+      hg.addColorStop(0.55, 'rgba(99, 102, 241, 0.05)');
+      hg.addColorStop(1, 'rgba(13, 21, 45, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 蜿蜒冰蓝浅水湾（更具纵深感的主溪 + 左上支流，低反光不抢掉落物）
+    const drawStreamCurve = (p0, p1, p2, p3, widthScale = 1.0) => {
+      const trace = () => {
+        ctx.beginPath();
+        ctx.moveTo(p0[0], p0[1]);
+        ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+      };
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      trace();
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.12)';
+      ctx.lineWidth = 142 * widthScale;
+      ctx.stroke();
+
+      trace();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.15)';
+      ctx.lineWidth = 86 * widthScale;
+      ctx.stroke();
+
+      trace();
+      ctx.strokeStyle = 'rgba(22, 64, 118, 0.28)';
+      ctx.lineWidth = 48 * widthScale;
+      ctx.stroke();
+
+      // 水岸微光边线
+      [-1, 1].forEach((side) => {
+        ctx.save();
+        ctx.translate(side * 10 * widthScale, side * 26 * widthScale);
+        trace();
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // 细碎柔和月光水纹
+      ctx.setLineDash([18, 42]);
+      ctx.lineDashOffset = 12;
+      trace();
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.14)';
+      ctx.lineWidth = 3.0;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    };
+
+    drawStreamCurve([-20, 725], [310, 565], [560, 700], [820, 545], 1.0);
+    drawStreamCurve([820, 545], [1060, 405], [1260, 445], [1560, 265], 0.92);
+    drawStreamCurve([355, 625], [270, 470], [250, 390], [160, 250], 0.56);
+
+    // 中心浅水池（压低高光透明度至 0.13，保留柔和月相质感不刺眼）
     ctx.save();
     ctx.translate(cx, cy);
-    const pool = ctx.createRadialGradient(0, 0, 12, 0, 0, 210);
-    pool.addColorStop(0, 'rgba(186, 230, 253, 0.14)');
-    pool.addColorStop(0.55, 'rgba(96, 165, 250, 0.08)');
-    pool.addColorStop(0.88, 'rgba(129, 140, 248, 0.04)');
+    const pool = ctx.createRadialGradient(0, 0, 18, 0, 0, 265);
+    pool.addColorStop(0, 'rgba(186, 230, 253, 0.13)');
+    pool.addColorStop(0.55, 'rgba(96, 165, 250, 0.07)');
+    pool.addColorStop(0.88, 'rgba(129, 140, 248, 0.035)');
     pool.addColorStop(1, 'rgba(129, 140, 248, 0)');
     ctx.fillStyle = pool;
     ctx.beginPath();
-    ctx.arc(0, 0, 210, 0, Math.PI * 2);
+    ctx.arc(0, 0, 265, 0, Math.PI * 2);
     ctx.fill();
 
     // 银白月相石庭同心纹路
-    [262, 224, 164, 96].forEach((r, idx) => {
+    [320, 272, 200, 118].forEach((r, idx) => {
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(226, 238, 255, 0.36)' : 'rgba(165, 180, 252, 0.22)';
+      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(226, 238, 255, 0.30)' : 'rgba(165, 180, 252, 0.18)';
       ctx.lineWidth = idx === 0 ? 3.8 : 1.8;
       ctx.stroke();
     });
@@ -138,47 +200,179 @@
     for (let i = 0; i < 8; i++) {
       const ang = (i * Math.PI) / 4;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(ang) * 96, Math.sin(ang) * 96);
-      ctx.lineTo(Math.cos(ang) * 262, Math.sin(ang) * 262);
-      ctx.strokeStyle = 'rgba(219, 234, 254, 0.13)';
+      ctx.moveTo(Math.cos(ang) * 118, Math.sin(ang) * 118);
+      ctx.lineTo(Math.cos(ang) * 320, Math.sin(ang) * 320);
+      ctx.strokeStyle = 'rgba(219, 234, 254, 0.11)';
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      const mx = Math.cos(ang) * 194;
-      const my = Math.sin(ang) * 194;
+      const mx = Math.cos(ang) * 236;
+      const my = Math.sin(ang) * 236;
       ctx.beginPath();
-      ctx.arc(mx, my, 9, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(224, 242, 254, 0.26)' : 'rgba(196, 181, 253, 0.22)';
+      ctx.arc(mx, my, 10, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(224, 242, 254, 0.22)' : 'rgba(196, 181, 253, 0.18)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
       ctx.lineWidth = 1.4;
       ctx.stroke();
     }
 
     // 中心新月浮雕图案
     ctx.beginPath();
-    ctx.arc(0, 0, 56, 0.25 * Math.PI, 1.75 * Math.PI);
-    ctx.arc(16, 0, 44, 1.65 * Math.PI, 0.35 * Math.PI, true);
+    ctx.arc(0, 0, 68, 0.25 * Math.PI, 1.75 * Math.PI);
+    ctx.arc(20, 0, 53, 1.65 * Math.PI, 0.35 * Math.PI, true);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.18)';
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.15)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(240, 249, 255, 0.45)';
+    ctx.strokeStyle = 'rgba(240, 249, 255, 0.38)';
     ctx.lineWidth = 1.8;
     ctx.stroke();
     ctx.restore();
 
-    // 银白霜月边框
-    ctx.strokeStyle = 'rgba(219, 234, 254, 0.56)';
-    ctx.lineWidth = 9;
-    ctx.strokeRect(10, 10, c.width - 20, c.height - 20);
-    ctx.strokeStyle = 'rgba(147, 197, 253, 0.32)';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
+    // 四周自然暗化晕影，无缝融入洞窟幽蓝岩地（彻底去除硬直矩形框）
+    const edgeTop = ctx.createLinearGradient(0, 0, 0, 96);
+    edgeTop.addColorStop(0, '#0d152d'); edgeTop.addColorStop(1, 'rgba(13,21,45,0)');
+    ctx.fillStyle = edgeTop; ctx.fillRect(0, 0, c.width, 96);
+
+    const edgeBot = ctx.createLinearGradient(0, c.height, 0, c.height - 96);
+    edgeBot.addColorStop(0, '#0d152d'); edgeBot.addColorStop(1, 'rgba(13,21,45,0)');
+    ctx.fillStyle = edgeBot; ctx.fillRect(0, c.height - 96, c.width, 96);
+
+    const edgeLeft = ctx.createLinearGradient(0, 0, 120, 0);
+    edgeLeft.addColorStop(0, '#0d152d'); edgeLeft.addColorStop(1, 'rgba(13,21,45,0)');
+    ctx.fillStyle = edgeLeft; ctx.fillRect(0, 0, 120, c.height);
+
+    const edgeRight = ctx.createLinearGradient(c.width, 0, c.width - 120, 0);
+    edgeRight.addColorStop(0, '#0d152d'); edgeRight.addColorStop(1, 'rgba(13,21,45,0)');
+    ctx.fillStyle = edgeRight; ctx.fillRect(c.width - 120, 0, 120, c.height);
 
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     tex.generateMipmaps = true;
     return tex;
+  }
+
+  function createMoonHaloTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 126);
+    g.addColorStop(0.0, 'rgba(240, 249, 255, 0.92)');
+    g.addColorStop(0.28, 'rgba(125, 211, 252, 0.48)');
+    g.addColorStop(0.62, 'rgba(196, 181, 253, 0.16)');
+    g.addColorStop(1.0, 'rgba(125, 211, 252, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createHangingVineTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 512);
+
+    const strands = [
+      { x: 46, len: 390, amp: 8, phase: 0.4 },
+      { x: 96, len: 470, amp: 10, phase: 1.5 },
+      { x: 146, len: 430, amp: 9, phase: 2.3 },
+      { x: 196, len: 340, amp: 7, phase: 0.9 },
+      { x: 122, len: 300, amp: 6, phase: 3.1 }
+    ];
+
+    for (const s of strands) {
+      // 柔和紫蓝藤蔓主茎
+      ctx.strokeStyle = 'rgba(129, 140, 248, 0.65)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let y = 0; y <= s.len; y += 16) {
+        const px = s.x + Math.sin(y * 0.02 + s.phase) * s.amp;
+        if (y === 0) ctx.moveTo(px, y);
+        else ctx.lineTo(px, y);
+      }
+      ctx.stroke();
+
+      // 成串水滴形淡紫发光藤叶
+      for (let y = 18; y < s.len; y += 18) {
+        const t = y / s.len;
+        const cx = s.x + Math.sin(y * 0.02 + s.phase) * s.amp;
+        const leafCount = t > 0.78 ? 1 : 2;
+        for (let k = 0; k < leafCount; k++) {
+          const side = k === 0 ? -1 : 1;
+          const lw = (10 + (1 - t) * 7) * (0.75 + Math.sin(y * 0.13 + k) * 0.25);
+          const lh = lw * 1.65;
+          ctx.save();
+          ctx.translate(cx + side * (5 + Math.sin(y * 0.07) * 3), y);
+          ctx.rotate(side * (0.35 + (1 - t) * 0.2));
+          const lg = ctx.createRadialGradient(0, lh * 0.2, 1, 0, lh * 0.2, lh);
+          if ((Math.floor(y / 18) + k) % 3 === 0) {
+            lg.addColorStop(0, 'rgba(224, 231, 255, 0.92)');
+            lg.addColorStop(0.55, 'rgba(165, 180, 252, 0.80)');
+            lg.addColorStop(1, 'rgba(129, 140, 248, 0.0)');
+          } else {
+            lg.addColorStop(0, 'rgba(233, 213, 255, 0.88)');
+            lg.addColorStop(0.55, 'rgba(139, 92, 246, 0.62)');
+            lg.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
+          }
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.moveTo(0, -lh * 0.35);
+          ctx.quadraticCurveTo(lw, lh * 0.1, 0, lh * 0.82);
+          ctx.quadraticCurveTo(-lw, lh * 0.1, 0, -lh * 0.35);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.generateMipmaps = true;
+    return tex;
+  }
+
+  function createSoftMistTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 126);
+    g.addColorStop(0.0, 'rgba(147, 197, 253, 0.32)');
+    g.addColorStop(0.45, 'rgba(165, 180, 252, 0.14)');
+    g.addColorStop(0.78, 'rgba(129, 140, 248, 0.04)');
+    g.addColorStop(1.0, 'rgba(129, 140, 248, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function applyNacreFresnel(mat, cacheKey) {
+    mat.userData.outlineParameters = { visible: false };
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uNacrePink = { value: new THREE.Color(0xe9d5ff) };
+      shader.uniforms.uNacreCyan = { value: new THREE.Color(0x7dd3fc) };
+      shader.uniforms.uNacrePearl = { value: new THREE.Color(0xf8fafc) };
+      shader.fragmentShader =
+        'uniform vec3 uNacrePink;\nuniform vec3 uNacreCyan;\nuniform vec3 uNacrePearl;\n' +
+        shader.fragmentShader.replace(
+          '#include <dithering_fragment>',
+          `vec3 _nrm = normalize(normal);
+           vec3 _view = normalize(vViewPosition);
+           float _fres = pow(1.0 - clamp(dot(_nrm, _view), 0.0, 1.0), 2.1);
+           float _shift = 0.5 + 0.5 * sin(_nrm.x * 3.1 + _nrm.y * 2.4);
+           vec3 _irid = mix(uNacreCyan, uNacrePink, _shift);
+           gl_FragColor.rgb = mix(gl_FragColor.rgb, uNacrePearl, _fres * 0.28) + _irid * (_fres * 0.62);
+           #include <dithering_fragment>`
+        );
+    };
+    mat.customProgramCacheKey = () => cacheKey;
+    return mat;
   }
 
   function createGlowRingTexture(innerColor, outerColor) {
@@ -306,10 +500,10 @@
 
     initThree() {
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x0c1328);
-      this.scene.fog = new THREE.FogExp2(0x0c1328, 0.0092);
+      this.scene.background = new THREE.Color(0x0b1229);
+      this.scene.fog = new THREE.FogExp2(0x0b1229, 0.0068);
 
-      this.camera = new THREE.PerspectiveCamera(36, this.width / this.height, 0.4, 240);
+      this.camera = new THREE.PerspectiveCamera(36, this.width / this.height, 0.4, 280);
       this.camera.position.set(0, 26, 26);
 
       this.renderer = new THREE.WebGLRenderer({
@@ -350,15 +544,16 @@
       hemi.position.set(0, 30, 0);
       this.scene.add(hemi);
 
-      // 主光：右前上方 45° 强月光（略偏暖白，与冷蓝庭院形成鲜明冷暖对比）
+      // 主光：右前上方 45° 强月光（略偏暖白，与冷蓝庭院形成鲜明冷暖对比；随镜头平移不裁切边缘阴影）
       this.dirLight = new THREE.DirectionalLight(0xfff4e6, 2.35);
-      this.dirLight.position.set(18, 28, 20);
+      this.dirLightOffset = new THREE.Vector3(18, 28, 20);
+      this.dirLight.position.copy(this.dirLightOffset);
       this.dirLight.castShadow = true;
       const shadowRes = this.isMobile ? 1024 : 2048;
       this.dirLight.shadow.mapSize.set(shadowRes, shadowRes);
       this.dirLight.shadow.camera.near = 6;
-      this.dirLight.shadow.camera.far = 90;
-      const d = 30;
+      this.dirLight.shadow.camera.far = 96;
+      const d = 28;
       this.dirLight.shadow.camera.left = -d;
       this.dirLight.shadow.camera.right = d;
       this.dirLight.shadow.camera.top = d;
@@ -366,6 +561,7 @@
       this.dirLight.shadow.bias = -0.0003;
       this.dirLight.shadow.normalBias = 0.02;
       this.scene.add(this.dirLight);
+      this.scene.add(this.dirLight.target);
 
       // 轮廓背光：左后上方偏亮青蓝色强背光，勾亮头发与裙摆边缘
       const rim = new THREE.DirectionalLight(0x9be7ff, 1.4);
@@ -384,88 +580,122 @@
     }
 
     initArena() {
-      // 银月之庭主石台面（温润磨砂毛玻璃/雾面石材质感，消除刺眼反光）
+      const noOutline = { visible: false };
+      const floorW = ARENA_W + 2.0; // 74.0
+      const floorH = ARENA_H + 2.0; // 45.2
+
+      // 1) 无缝融合的银月之庭磨砂月石地面（消除浮空方台与硬直边栏）
       const floorTex = createArenaFloorTexture();
       floorTex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
-      const floorGeo = new THREE.BoxGeometry(ARENA_W, 1.6, ARENA_H);
-      const sideMat = new THREE.MeshStandardMaterial({
-        color: 0x3b486b,
-        roughness: 0.62,
-        metalness: 0.22
-      });
       const topMat = new THREE.MeshStandardMaterial({
         map: floorTex,
         color: 0xc2d1e8,
         roughness: 0.88,
         metalness: 0.04
       });
-      const floorMesh = new THREE.Mesh(floorGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
-      floorMesh.position.y = -0.8;
+      topMat.userData.outlineParameters = noOutline;
+      const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(floorW, floorH), topMat);
+      floorMesh.rotation.x = -Math.PI * 0.5;
+      floorMesh.position.y = 0;
       floorMesh.receiveShadow = true;
       this.scene.add(floorMesh);
 
-      // 底部厚重银白古石基座
-      const subBase = new THREE.Mesh(
-        new THREE.BoxGeometry(ARENA_W - 2.4, 3.4, ARENA_H - 2.4),
-        new THREE.MeshStandardMaterial({ color: 0x1b2542, roughness: 0.8, metalness: 0.16 })
-      );
-      subBase.position.y = -3.3;
-      this.scene.add(subBase);
+      // 2) 四周自然起伏的深幽蓝洞窟岩地延伸裙边
+      const skirtGeo = new THREE.PlaneGeometry(184, 152, 48, 40);
+      skirtGeo.rotateX(-Math.PI * 0.5);
+      const sp = skirtGeo.attributes.position;
+      const halfPlayX = ARENA_W * 0.5 + 0.8;
+      const halfPlayZ = ARENA_H * 0.5 + 0.8;
+      for (let i = 0; i < sp.count; i++) {
+        const vx = sp.getX(i);
+        const vz = sp.getZ(i);
+        const dx = Math.max(0, Math.abs(vx) - halfPlayX);
+        const dz = Math.max(0, Math.abs(vz) - halfPlayZ);
+        const edgeDist = Math.hypot(dx, dz);
+        if (edgeDist > 0) {
+          const ridge = Math.min(4.6, Math.pow(edgeDist * 0.12, 1.35) * 1.45);
+          const wave = Math.sin(vx * 0.14 + vz * 0.11) * 0.65 + Math.cos(vx * 0.08 - vz * 0.16) * 0.55;
+          sp.setY(i, Math.max(-0.08, ridge + wave * Math.min(1, edgeDist * 0.15) - 0.18));
+        } else {
+          sp.setY(i, -0.06);
+        }
+      }
+      skirtGeo.computeVertexNormals();
+      const skirtMat = new THREE.MeshStandardMaterial({
+        color: 0x151e3b,
+        roughness: 0.92,
+        metalness: 0.04
+      });
+      skirtMat.userData.outlineParameters = noOutline;
+      const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat);
+      skirtMesh.receiveShadow = true;
+      this.scene.add(skirtMesh);
 
-      // 银白霜月边框与四角新月灯柱
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.28, metalness: 0.72 });
+      // 3) 场地边缘自然起伏的低矮幽蓝岸石（单次 InstancedMesh 合批）
+      const shoreRockGeo = new THREE.DodecahedronGeometry(1, 0);
+      const shoreRockMat = new THREE.MeshStandardMaterial({ color: 0x222f56, roughness: 0.9, metalness: 0.05 });
+      shoreRockMat.userData.outlineParameters = noOutline;
+      const shorePositions = [];
+      for (let x = -ARENA_W * 0.5; x <= ARENA_W * 0.5; x += 6.4) {
+        shorePositions.push([x + Math.sin(x * 0.5) * 1.2, -ARENA_H * 0.5 - 1.4 - Math.abs(Math.cos(x)) * 0.8]);
+        shorePositions.push([x + Math.cos(x * 0.4) * 1.2, ARENA_H * 0.5 + 1.4 + Math.abs(Math.sin(x)) * 0.8]);
+      }
+      for (let z = -ARENA_H * 0.5 + 3.0; z <= ARENA_H * 0.5 - 3.0; z += 6.0) {
+        shorePositions.push([-ARENA_W * 0.5 - 1.5 - Math.abs(Math.sin(z)) * 0.9, z]);
+        shorePositions.push([ARENA_W * 0.5 + 1.5 + Math.abs(Math.cos(z)) * 0.9, z]);
+      }
+      const shoreInst = new THREE.InstancedMesh(shoreRockGeo, shoreRockMat, shorePositions.length);
+      const tmpDummy = new THREE.Object3D();
+      shorePositions.forEach(([sx, sz], idx) => {
+        tmpDummy.position.set(sx, 0.12 + (idx % 3) * 0.09, sz);
+        tmpDummy.rotation.set(idx * 0.31, idx * 1.17, idx * 0.19);
+        tmpDummy.scale.set(1.3 + (idx % 4) * 0.45, 0.42 + (idx % 3) * 0.18, 0.95 + (idx % 3) * 0.35);
+        tmpDummy.updateMatrix();
+        shoreInst.setMatrixAt(idx, tmpDummy.matrix);
+      });
+      shoreInst.instanceMatrix.needsUpdate = true;
+      this.scene.add(shoreInst);
+
+      // 四角外围新月灯柱（自然立于岩岸花带中，保留旋转星环）
+      const sideMat = new THREE.MeshStandardMaterial({ color: 0x36436a, roughness: 0.72, metalness: 0.18 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.28, metalness: 0.65 });
+      sideMat.userData.outlineParameters = noOutline;
+      trimMat.userData.outlineParameters = noOutline;
       const cornerOffsets = [
-        [-ARENA_W * 0.5 + 0.6, -ARENA_H * 0.5 + 0.6],
-        [ARENA_W * 0.5 - 0.6, -ARENA_H * 0.5 + 0.6],
-        [-ARENA_W * 0.5 + 0.6, ARENA_H * 0.5 - 0.6],
-        [ARENA_W * 0.5 - 0.6, ARENA_H * 0.5 - 0.6]
+        [-ARENA_W * 0.5 - 1.0, -ARENA_H * 0.5 - 1.0],
+        [ARENA_W * 0.5 + 1.0, -ARENA_H * 0.5 - 1.0],
+        [-ARENA_W * 0.5 - 1.0, ARENA_H * 0.5 + 1.0],
+        [ARENA_W * 0.5 + 1.0, ARENA_H * 0.5 + 1.0]
       ];
       for (const [cx, cz] of cornerOffsets) {
         const pillar = new THREE.Group();
         pillar.position.set(cx, 0, cz);
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 3.4, 12), sideMat);
-        body.position.y = 1.7;
-        body.castShadow = true;
-        body.receiveShadow = true;
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.58, 0.4, 12), trimMat);
-        cap.position.y = 3.55;
-        const orb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.36, 16, 12),
-          new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x60a5fa, emissiveIntensity: 1.5, roughness: 0.1 })
-        );
-        orb.position.y = 4.55;
-        const halo = new THREE.Mesh(
-          new THREE.TorusGeometry(0.58, 0.055, 8, 28),
-          new THREE.MeshBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.85 })
-        );
-        halo.position.y = 4.55;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.84, 3.6, 12), sideMat);
+        body.position.y = 1.8;
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.62, 0.38, 12), trimMat);
+        cap.position.y = 3.72;
+        const orbMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x60a5fa, emissiveIntensity: 1.45, roughness: 0.1 });
+        orbMat.userData.outlineParameters = noOutline;
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), orbMat);
+        orb.position.y = 4.7;
+        const haloMat = new THREE.MeshBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 0.82 });
+        haloMat.userData.outlineParameters = noOutline;
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.055, 8, 28), haloMat);
+        halo.position.y = 4.7;
         halo.rotation.x = Math.PI * 0.35;
         pillar.add(body, cap, orb, halo);
         this.scene.add(pillar);
         this.obstacleGroups.push({ type: 'corner_orb', orb, halo });
       }
 
-      // 细银石边栏
-      const railGeoH = new THREE.BoxGeometry(ARENA_W, 0.24, 0.28);
-      const railGeoV = new THREE.BoxGeometry(0.28, 0.24, ARENA_H);
-      [-ARENA_H * 0.5 + 0.14, ARENA_H * 0.5 - 0.14].forEach((z) => {
-        const r = new THREE.Mesh(railGeoH, trimMat);
-        r.position.set(0, 0.12, z);
-        this.scene.add(r);
-      });
-      [-ARENA_W * 0.5 + 0.14, ARENA_W * 0.5 - 0.14].forEach((x) => {
-        const r = new THREE.Mesh(railGeoV, trimMat);
-        r.position.set(x, 0.12, 0);
-        this.scene.add(r);
-      });
-
-      // 银月之庭边缘 3D 荧光冰蓝喇叭花海（危机/干涉时动态染红！）
-      this.silverFlowers = [];
-      this.flowerStemGeo = new THREE.CylinderGeometry(0.025, 0.045, 1, 5);
-      this.flowerCupGeo = new THREE.CylinderGeometry(0.36, 0.06, 0.28, 7, 1, true);
-      this.flowerCoreGeo = new THREE.SphereGeometry(0.08, 6, 6);
+      // 4) InstancedMesh 荧光冰蓝喇叭花毯（仅 3 次 Draw Call，保留危机动态染红！）
+      this.flowerStemGeo = new THREE.CylinderGeometry(0.022, 0.042, 1, 5);
+      this.flowerCupGeo = new THREE.CylinderGeometry(0.35, 0.055, 0.27, 7, 1, true);
+      this.flowerCoreGeo = new THREE.SphereGeometry(0.075, 6, 5);
       this.flowerStemMat = new THREE.MeshStandardMaterial({ color: 0x3b608c, roughness: 0.72 });
-      this.flowerCoreMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+      this.flowerCoreMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff });
+      this.flowerStemMat.userData.outlineParameters = noOutline;
+      this.flowerCoreMat.userData.outlineParameters = noOutline;
       this.flowerBlueColor = new THREE.Color(0x38bdf8);
       this.flowerRedColor = new THREE.Color(0xf43f5e);
       this.flowerPetalMat = new THREE.MeshStandardMaterial({
@@ -475,194 +705,419 @@
         roughness: 0.3,
         side: THREE.DoubleSide
       });
+      this.flowerPetalMat.userData.outlineParameters = noOutline;
       this.flowerAlertBlend = 0;
 
-      const flowerCoords = [];
-      // 镜头核心视野：围绕中心浅水池外环（半径 6.0 ~ 8.8）种植醒目的荧光喇叭花海！
-      for (let i = 0; i < 12; i++) {
-        const ang = (i * Math.PI * 2) / 12 + 0.12;
-        const r = i % 2 === 0 ? 6.4 : 8.4;
-        flowerCoords.push([Math.cos(ang) * r, Math.sin(ang) * r * 0.72]);
-      }
-      // 庭院四周边缘花带
-      for (let x = -21; x <= 21; x += 3.5) {
-        if (Math.abs(x) < 3) continue;
-        flowerCoords.push([x + (Math.random() - 0.5) * 1.1, -13.1 + (Math.random() - 0.5) * 0.6]);
-        flowerCoords.push([x + (Math.random() - 0.5) * 1.1, 13.1 + (Math.random() - 0.5) * 0.6]);
-      }
-      for (let z = -10.5; z <= 10.5; z += 3.5) {
-        flowerCoords.push([-22.5 + (Math.random() - 0.5) * 0.7, z + (Math.random() - 0.5) * 1.0]);
-        flowerCoords.push([22.5 + (Math.random() - 0.5) * 0.7, z + (Math.random() - 0.5) * 1.0]);
-      }
-      for (const [fx, fz] of flowerCoords) {
-        this.spawnFlowerCluster(fx, fz, 3 + Math.floor(Math.random() * 2));
+      this.maxFlowers = this.isMobile ? 500 : 960;
+      this.flowerCount = 0;
+      this.flowerDummy = new THREE.Object3D();
+      this.flowerStemInst = new THREE.InstancedMesh(this.flowerStemGeo, this.flowerStemMat, this.maxFlowers);
+      this.flowerCupInst = new THREE.InstancedMesh(this.flowerCupGeo, this.flowerPetalMat, this.maxFlowers);
+      this.flowerCoreInst = new THREE.InstancedMesh(this.flowerCoreGeo, this.flowerCoreMat, this.maxFlowers);
+      this.flowerStemInst.frustumCulled = false;
+      this.flowerCupInst.frustumCulled = false;
+      this.flowerCoreInst.frustumCulled = false;
+      this.scene.add(this.flowerStemInst, this.flowerCupInst, this.flowerCoreInst);
+
+      // 采样与画布完全一致的三次贝塞尔月溪曲线（让花海沿水岸自然聚簇）
+      const bezierSample = (p0, p1, p2, p3, t) => {
+        const u = 1 - t;
+        const px = u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0];
+        const py = u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1];
+        return [(px / 1536 - 0.5) * floorW, (py / 922 - 0.5) * floorH];
+      };
+      const streamSegs = [
+        [[-20, 725], [310, 565], [560, 700], [820, 545]],
+        [[820, 545], [1060, 405], [1260, 445], [1560, 265]]
+      ];
+      const perStreamBank = this.isMobile ? 5 : 10;
+      for (const seg of streamSegs) {
+        for (let i = 0; i <= 4; i++) {
+          const t = 0.08 + i * 0.21;
+          const [sx, sz] = bezierSample(seg[0], seg[1], seg[2], seg[3], t);
+          if (Math.hypot(sx, sz) < 7.8) continue; // 避开中心战斗主舞台
+          this.addFlowerCluster(sx - 0.8, sz + 3.2, perStreamBank, 2.3, 0.28, 0.56, 0.78, 1.15);
+          this.addFlowerCluster(sx + 0.9, sz - 3.3, perStreamBank, 2.3, 0.28, 0.56, 0.78, 1.15);
+        }
       }
 
-      // 花海边缘点缀 8 颗暖白色微光月露光珠（还原实景截图）
-      const dewOrbGeo = new THREE.SphereGeometry(0.22, 12, 10);
-      const dewOrbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde68a, emissiveIntensity: 0.9, roughness: 0.2 });
-      const dewRingGeo = new THREE.TorusGeometry(0.32, 0.03, 6, 20, Math.PI * 1.35);
-      const dewRingMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.72 });
-      const dewCoords = [
-        [-9.8, -6.2], [10.4, -5.8], [-12.5, 4.8], [11.8, 6.4],
-        [-5.2, -11.4], [6.4, -11.8], [-18.2, -1.5], [18.5, 2.2]
+      // 庭院四周边缘浓密发光花毯（前景略高，营造实景纵深感）
+      const sideEdgeCount = this.isMobile ? 6 : 11;
+      for (let x = -34; x <= 34; x += 5.2) {
+        if (Math.abs(x) > 4.2) {
+          this.addFlowerCluster(x + Math.sin(x) * 0.9, -21.2 - Math.abs(Math.cos(x)) * 0.9, sideEdgeCount + 2, 2.8, 0.34, 0.72, 0.85, 1.32);
+        }
+        this.addFlowerCluster(x + Math.cos(x) * 0.9, 21.4 + Math.abs(Math.sin(x)) * 0.8, sideEdgeCount + 1, 2.9, 0.40, 0.82, 0.92, 1.42);
+      }
+      for (let z = -17; z <= 17; z += 5.2) {
+        this.addFlowerCluster(-35.2 - Math.abs(Math.sin(z)) * 1.1, z, sideEdgeCount, 2.5, 0.34, 0.70, 0.85, 1.3);
+        this.addFlowerCluster(35.2 + Math.abs(Math.cos(z)) * 1.1, z, sideEdgeCount, 2.5, 0.34, 0.70, 0.85, 1.3);
+      }
+
+      // 北侧圣环前方厚实花海铺陈
+      const northSteps = this.isMobile ? 7 : 11;
+      for (let i = 0; i < northSteps; i++) {
+        const nx = -22 + (44 * i) / (northSteps - 1);
+        const nz = -22.2 - Math.cos(nx * 0.08) * 1.4;
+        this.addFlowerCluster(nx, nz, this.isMobile ? 6 : 12, 2.8, 0.32, 0.68, 0.84, 1.28);
+      }
+      this.commitFlowerInstances();
+
+      // 5) 花海中穿插 14~18 颗柔和暖白月露光珠（点亮冷色花毯焦点）
+      const dewOrbGeo = new THREE.SphereGeometry(0.26, 12, 10);
+      const dewOrbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde68a, emissiveIntensity: 0.95, roughness: 0.18 });
+      const dewRingGeo = new THREE.TorusGeometry(0.38, 0.032, 6, 20, Math.PI * 1.38);
+      const dewRingMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.78 });
+      dewOrbMat.userData.outlineParameters = noOutline;
+      dewRingMat.userData.outlineParameters = noOutline;
+      const allDewCoords = [
+        [-14.5, -10.8], [15.2, -9.6], [-18.5, 7.6], [17.8, 9.8],
+        [-7.6, -19.8], [8.8, -20.2], [-27.8, -2.8], [28.4, 3.6],
+        [-25.4, -14.2], [24.6, -13.8], [-32.5, 11.4], [32.2, 12.6],
+        [-11.2, 19.6], [12.4, 19.2], [-2.2, 13.8], [22.2, -2.5],
+        [-33.8, -8.6], [33.5, -6.2]
       ];
-      for (const [dx, dz] of dewCoords) {
+      const dewList = this.isMobile ? allDewCoords.slice(0, 14) : allDewCoords;
+      for (let i = 0; i < dewList.length; i++) {
+        const [dx, dz] = dewList[i];
         const dg = new THREE.Group();
-        dg.position.set(dx, 0.36, dz);
+        dg.position.set(dx, 0.42 + (i % 3) * 0.08, dz);
+        const s = 0.9 + (i % 3) * 0.16;
+        dg.scale.setScalar(s);
         const orb = new THREE.Mesh(dewOrbGeo, dewOrbMat);
         const r = new THREE.Mesh(dewRingGeo, dewRingMat);
-        r.rotation.set(Math.PI * 0.35, 0.4, -0.5);
+        r.rotation.set(Math.PI * 0.35, i * 0.5, -0.5);
         dg.add(orb, r);
         this.scene.add(dg);
       }
 
       // 中心花海柔和月蓝辉光点光源
-      this.flowerGlowLight = new THREE.PointLight(0x60a5fa, 0.85, 22, 1.4);
-      this.flowerGlowLight.position.set(0, 1.2, 0);
+      this.flowerGlowLight = new THREE.PointLight(0x60a5fa, 0.85, 28, 1.4);
+      this.flowerGlowLight.position.set(0, 1.3, 0);
       this.scene.add(this.flowerGlowLight);
 
-      // 北侧实景版「银月之庭」洞窟：虹彩双层新月圣环 + 冰蓝满月光球 + 幽蓝岩壁 + 淡紫发光垂藤
+      // 6) 北侧「珍珠贝母虹彩圣环」（移至 z = -24.5，放大 ~1.45×）
       this.northArchGroup = new THREE.Group();
-      this.northArchGroup.position.set(0, 0, -15.4);
+      this.northArchGroup.position.set(0, 0, -24.5);
 
-      const rockMat = new THREE.MeshStandardMaterial({ color: 0x263156, roughness: 0.88, metalness: 0.08 });
-      const pearlRingMat = new THREE.MeshStandardMaterial({
-        color: 0xdbeafe, emissive: 0x60a5fa, emissiveIntensity: 0.65, roughness: 0.22, metalness: 0.35
-      });
-      const innerRingMat = new THREE.MeshStandardMaterial({
-        color: 0xe9d5ff, emissive: 0x818cf8, emissiveIntensity: 0.58, roughness: 0.25, metalness: 0.3
-      });
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x1e284b, roughness: 0.9, metalness: 0.06 });
+      const rockDarkMat = new THREE.MeshStandardMaterial({ color: 0x151d3a, roughness: 0.94, metalness: 0.04 });
+      rockMat.userData.outlineParameters = noOutline;
+      rockDarkMat.userData.outlineParameters = noOutline;
 
-      // 1) 一整个闭合的珍珠白虹彩大环 + 倾斜内新月环 + 中央冰蓝满月光球 + 底部托瓣 + 哥伦比娅的小弯月床（猫爬架）
+      const pearlRingMat = applyNacreFresnel(new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0, emissive: 0x60a5fa, emissiveIntensity: 0.62, roughness: 0.22, metalness: 0.32
+      }), 'silvermoon-nacre-main');
+      const innerRingMat = applyNacreFresnel(new THREE.MeshStandardMaterial({
+        color: 0xe9d5ff, emissive: 0x818cf8, emissiveIntensity: 0.58, roughness: 0.24, metalness: 0.28
+      }), 'silvermoon-nacre-inner');
+      const moonBedMat = applyNacreFresnel(new THREE.MeshStandardMaterial({
+        color: 0xf8fafc, emissive: 0xbae6fd, emissiveIntensity: 0.72, roughness: 0.2, metalness: 0.24
+      }), 'silvermoon-nacre-bed');
+
+      // 主贝母新月圣环 + 交错倾斜次新月环 + 细腻内新月环
       this.grandMoonRing = new THREE.Mesh(
-        new THREE.TorusGeometry(6.2, 0.72, 18, 64),
+        new THREE.TorusGeometry(9.0, 1.05, 20, 72),
         pearlRingMat
       );
-      this.grandMoonRing.position.set(0, 6.8, -1.6);
+      this.grandMoonRing.position.set(0, 9.8, -2.0);
       this.grandMoonRing.rotation.z = Math.PI * 0.8;
 
       this.grandMoonInner = new THREE.Mesh(
-        new THREE.TorusGeometry(4.4, 0.38, 16, 56, Math.PI * 1.4),
+        new THREE.TorusGeometry(6.4, 0.56, 16, 60, Math.PI * 1.48),
         innerRingMat
       );
-      this.grandMoonInner.position.set(0, 6.8, -1.4);
-      this.grandMoonInner.rotation.set(0.25, -0.35, -0.4);
+      this.grandMoonInner.position.set(0, 9.8, -1.7);
+      this.grandMoonInner.rotation.set(0.26, -0.36, -0.42);
 
-      const moonCore = new THREE.Mesh(
-        new THREE.SphereGeometry(2.65, 28, 24),
-        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.0, roughness: 0.18 })
-      );
-      moonCore.position.set(0, 6.8, -1.6);
-
-      const cradle = new THREE.Mesh(
-        new THREE.TorusGeometry(3.8, 0.42, 10, 32, Math.PI),
+      this.grandMoonThird = new THREE.Mesh(
+        new THREE.TorusGeometry(5.1, 0.26, 12, 48, Math.PI * 1.25),
         pearlRingMat
       );
-      cradle.position.set(0, 2.5, -1.2);
-      cradle.rotation.z = Math.PI;
+      this.grandMoonThird.position.set(0, 9.8, -1.5);
+      this.grandMoonThird.rotation.set(-0.32, 0.42, 0.65);
 
-      // 哥伦比娅的珍珠白小弯月床（红框处常坐/躺的“猫爬架”）
+      const moonCoreMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.05, roughness: 0.16
+      });
+      moonCoreMat.userData.outlineParameters = noOutline;
+      const moonCore = new THREE.Mesh(new THREE.SphereGeometry(3.85, 28, 22), moonCoreMat);
+      moonCore.position.set(0, 9.8, -2.0);
+
+      // 满月光球后方两层 Additive 径向渐变光晕面片
+      const moonHaloTex = createMoonHaloTexture();
+      const haloBackMat = new THREE.MeshBasicMaterial({
+        map: moonHaloTex, transparent: true, opacity: 0.62,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      haloBackMat.userData.outlineParameters = noOutline;
+      const haloBack = new THREE.Mesh(new THREE.PlaneGeometry(25, 25), haloBackMat);
+      haloBack.position.set(0, 9.8, -2.6);
+
+      const haloInnerMat = new THREE.MeshBasicMaterial({
+        map: moonHaloTex, transparent: true, opacity: 0.42,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      haloInnerMat.userData.outlineParameters = noOutline;
+      const haloInner = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 14.5), haloInnerMat);
+      haloInner.position.set(0, 9.8, -1.35);
+
+      // 底部柔和上翘的多瓣新月托座
+      const cradleMain = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.58, 12, 36, Math.PI), pearlRingMat);
+      cradleMain.position.set(0, 3.6, -1.5);
+      cradleMain.rotation.z = Math.PI;
+      const cradleLeft = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 10, 28, Math.PI * 0.92), innerRingMat);
+      cradleLeft.position.set(-2.3, 3.8, -0.9);
+      cradleLeft.rotation.set(0.2, 0.25, Math.PI * 1.18);
+      const cradleRight = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.32, 10, 28, Math.PI * 0.9), innerRingMat);
+      cradleRight.position.set(2.4, 3.7, -1.0);
+      cradleRight.rotation.set(0.18, -0.22, Math.PI * 0.82);
+
+      // 完整保留：哥伦比娅的珍珠白小弯月床（“猫爬架”）
       const moonBed = new THREE.Mesh(
-        new THREE.TorusGeometry(1.05, 0.16, 10, 28, Math.PI * 1.08),
-        new THREE.MeshStandardMaterial({
-          color: 0xf8fafc, emissive: 0xbae6fd, emissiveIntensity: 0.75, roughness: 0.2, metalness: 0.25
-        })
+        new THREE.TorusGeometry(1.48, 0.22, 10, 28, Math.PI * 1.08),
+        moonBedMat
       );
-      moonBed.position.set(1.6, 2.55, -0.25);
+      moonBed.position.set(2.35, 3.65, -0.35);
       moonBed.rotation.z = Math.PI * 0.96;
-      this.northArchGroup.add(this.grandMoonRing, this.grandMoonInner, moonCore, cradle, moonBed);
 
-      // 2) 左右两侧天然幽蓝暗紫洞窟岩壁斜坡 + 低矮发光新月石雕
-      const cliffSpecs = [
-        [-17.5, 4.2, 1.2, 7.5, 11.5, 5.2, 0.25, -0.32],
-        [-12.2, 1.6, 0.8, 5.0, 4.6, 4.2, -0.15, -0.48],
-        [17.5, 4.6, 1.0, 8.2, 12.2, 5.4, -0.22, 0.34],
-        [12.4, 1.8, 0.7, 5.2, 4.8, 4.2, 0.18, 0.50]
+      this.northArchGroup.add(
+        haloBack, haloInner, this.grandMoonRing, this.grandMoonInner, this.grandMoonThird,
+        moonCore, cradleMain, cradleLeft, cradleRight, moonBed
+      );
+
+      // 7) 左侧天然弧形石拱桥 + 桥洞下双层小新月雕塑
+      const bridgeGroup = new THREE.Group();
+      bridgeGroup.position.set(-25.5, 0, 9.2);
+      bridgeGroup.rotation.y = 0.28;
+      const hornGeo = new THREE.DodecahedronGeometry(1, 0);
+      const leftHornParts = [
+        [-4.8, 1.2, 0, 3.2, 2.2, 2.8, -0.28],
+        [-3.2, 3.0, 0, 2.6, 1.6, 2.2, -0.58],
+        [-1.3, 4.1, 0, 2.2, 1.1, 1.8, -0.95]
       ];
-      const cliffGeo = new THREE.DodecahedronGeometry(1, 0);
-      for (const [cx, cy, cz, sx, sy, sz, ry, rz] of cliffSpecs) {
-        const rock = new THREE.Mesh(cliffGeo, rockMat);
+      const rightHornParts = [
+        [4.5, 1.1, 0.2, 2.9, 2.1, 2.6, 0.30],
+        [3.1, 2.8, 0.2, 2.3, 1.4, 2.0, 0.62],
+        [1.5, 3.8, 0.2, 1.9, 1.0, 1.6, 1.02]
+      ];
+      for (const [bx, by, bz, sx, sy, sz, rz] of leftHornParts.concat(rightHornParts)) {
+        const part = new THREE.Mesh(hornGeo, rockMat);
+        part.position.set(bx, by, bz);
+        part.scale.set(sx, sy, sz);
+        part.rotation.z = rz;
+        bridgeGroup.add(part);
+      }
+      const archMoonOuter = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.22, 10, 28, Math.PI * 1.42), pearlRingMat);
+      archMoonOuter.position.set(0.1, 1.95, 0.35);
+      archMoonOuter.rotation.z = 0.92;
+      const archMoonInner = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.14, 8, 22, Math.PI * 1.35), innerRingMat);
+      archMoonInner.position.set(0.1, 1.95, 0.5);
+      archMoonInner.rotation.z = -1.2;
+      bridgeGroup.add(archMoonOuter, archMoonInner);
+      this.northArchGroup.add(bridgeGroup);
+
+      // 8) 两侧高耸斜向洞窟岩壁群（包裹整个庭院背景）
+      const cliffSpecs = [
+        [-42, 7.5, 3.5, 12.0, 18.5, 8.2, 0.28, -0.44, true],
+        [-34, 4.2, 1.8, 8.5, 12.5, 6.2, 0.18, -0.52, false],
+        [-48, 11.0, 12.0, 11.0, 20.0, 9.5, 0.42, -0.36, true],
+        [-46, 5.5, 22.0, 9.5, 14.0, 8.0, 0.22, -0.48, false],
+        [-22, 9.8, -4.5, 9.0, 15.0, 6.5, -0.15, -0.62, true],
+        [42, 8.0, 3.2, 12.5, 19.5, 8.5, -0.26, 0.42, true],
+        [34, 4.4, 1.4, 8.8, 13.0, 6.5, -0.18, 0.50, false],
+        [49, 11.5, 12.5, 11.5, 21.0, 9.8, -0.38, 0.34, true],
+        [46, 5.8, 22.5, 9.8, 14.5, 8.2, -0.22, 0.46, false],
+        [23, 10.0, -4.2, 9.2, 15.5, 6.8, 0.14, 0.60, true],
+        [-14, 14.5, -7.5, 14.0, 9.0, 6.0, 0.12, -0.25, true],
+        [15, 14.8, -7.2, 14.5, 9.2, 6.2, -0.12, 0.28, true]
+      ];
+      for (const [cx, cy, cz, sx, sy, sz, ry, rz, isDark] of cliffSpecs) {
+        const rock = new THREE.Mesh(hornGeo, isDark ? rockDarkMat : rockMat);
         rock.position.set(cx, cy, cz);
         rock.scale.set(sx, sy, sz);
         rock.rotation.set(0.12, ry, rz);
         this.northArchGroup.add(rock);
       }
 
-      const miniCrescentGeo = new THREE.TorusGeometry(1.15, 0.18, 8, 24, Math.PI * 1.45);
-      for (const [mx, my, mz, rz] of [[-9.8, 1.6, 0.9, 0.9], [9.6, 1.8, 0.5, -0.8]]) {
+      // 9) 远景 4 处小型发光新月石雕剪影
+      const miniCrescentGeo = new THREE.TorusGeometry(1.45, 0.22, 8, 24, Math.PI * 1.45);
+      for (const [mx, my, mz, rz, sc] of [
+        [-16.8, 2.0, 1.6, 0.9, 1.0],
+        [15.8, 2.3, 0.8, -0.8, 1.08],
+        [-31.2, 2.8, -1.2, 0.65, 0.88],
+        [29.5, 3.0, -0.4, -0.95, 0.92]
+      ]) {
         const mc = new THREE.Mesh(miniCrescentGeo, pearlRingMat);
         mc.position.set(mx, my, mz);
         mc.rotation.z = rz;
+        mc.scale.setScalar(sc);
         this.northArchGroup.add(mc);
       }
 
-      // 3) 后上方 10 缕淡紫蓝色发光垂藤
-      const vineMat = new THREE.MeshStandardMaterial({
-        color: 0xa5b4fc, emissive: 0x6366f1, emissiveIntensity: 0.45, roughness: 0.6
+      // 10) 成串淡紫发光垂藤（Canvas 纹理交叉面片，随风轻柔摆动）
+      const vineTex = createHangingVineTexture();
+      const vineMat = new THREE.MeshBasicMaterial({
+        map: vineTex, transparent: true, alphaTest: 0.06,
+        side: THREE.DoubleSide, depthWrite: false, opacity: 0.88
       });
-      const vineGeo = new THREE.CylinderGeometry(0.12, 0.03, 1, 5);
-      const vineSpecs = [
-        [-19.5, 11.5, 2.2, 6.2], [-16.2, 12.2, 1.6, 5.0], [-13.5, 12.8, 1.2, 4.2],
-        [-10.4, 13.0, 0.8, 3.6], [-7.6, 13.2, 0.4, 3.2],
-        [7.4, 13.0, 0.5, 3.4], [10.8, 12.8, 0.9, 4.4], [13.8, 12.4, 1.4, 5.2],
-        [16.8, 11.8, 1.9, 6.0], [19.8, 11.2, 2.3, 6.8]
-      ];
-      for (const [vx, vy, vz, vh] of vineSpecs) {
-        const vine = new THREE.Mesh(vineGeo, vineMat);
-        vine.position.set(vx, vy - vh * 0.5, vz);
-        vine.scale.set(1, vh, 1);
-        this.northArchGroup.add(vine);
+      vineMat.userData.outlineParameters = noOutline;
+      this.hangingVines = [];
+      const vineCount = this.isMobile ? 16 : 22;
+      const vineGeo = new THREE.PlaneGeometry(1, 1);
+      vineGeo.translate(0, -0.5, 0); // 以顶部为旋转枢轴
+      for (let i = 0; i < vineCount; i++) {
+        const frac = i / Math.max(1, vineCount - 1);
+        const angle = -0.85 + frac * 1.7;
+        const vx = Math.sin(angle) * 38.0 + (Math.sin(i * 3.7) * 2.5);
+        const vz = 4.0 + Math.abs(Math.sin(angle)) * 18.0 - 2.0;
+        // 中央圣环正前方留出开阔视野
+        if (Math.abs(vx) < 9.5 && vz < 8.0) continue;
+        const vy = 15.8 + (i % 4) * 1.65;
+        const vw = 2.6 + (i % 3) * 0.82;
+        const vh = 6.8 + (i % 5) * 1.45;
+        const vg = new THREE.Group();
+        vg.position.set(vx, vy, vz);
+        const p1 = new THREE.Mesh(vineGeo, vineMat);
+        p1.scale.set(vw, vh, 1);
+        const p2 = new THREE.Mesh(vineGeo, vineMat);
+        p2.scale.set(vw * 0.88, vh * 0.94, 1);
+        p2.rotation.y = Math.PI * 0.5;
+        vg.add(p1, p2);
+        this.northArchGroup.add(vg);
+        this.hangingVines.push({ group: vg, phase: i * 0.73, baseRotY: (i % 5) * 0.4 });
       }
       this.scene.add(this.northArchGroup);
 
-      // 飘浮月灵微光与蓝银星尘
-      const starCount = 460;
+      // 11) 贴地幽蓝/淡紫柔雾面片（12 张低透明水平薄雾，缓慢水平漂移不遮挡角色）
+      const mistTex = createSoftMistTexture();
+      const mistGeo = new THREE.PlaneGeometry(1, 1);
+      mistGeo.rotateX(-Math.PI * 0.5);
+      this.mistPlanes = [];
+      const mistCount = 12;
+      for (let i = 0; i < mistCount; i++) {
+        const mMat = new THREE.MeshBasicMaterial({
+          map: mistTex, transparent: true,
+          opacity: 0.08 + (i % 3) * 0.022,
+          depthWrite: false, side: THREE.DoubleSide
+        });
+        mMat.userData.outlineParameters = noOutline;
+        const m = new THREE.Mesh(mistGeo, mMat);
+        const mx = ((i % 4) - 1.5) * 18 + Math.sin(i * 2.1) * 5;
+        const mz = (Math.floor(i / 4) - 1) * 16 + Math.cos(i * 1.7) * 4;
+        const my = 0.38 + (i % 3) * 0.36;
+        const ms = 17 + (i % 4) * 3.2;
+        m.position.set(mx, my, mz);
+        m.scale.set(ms * 1.25, 1, ms * 0.9);
+        this.scene.add(m);
+        this.mistPlanes.push({
+          mesh: m,
+          baseX: mx,
+          amp: 2.2 + (i % 3) * 0.9,
+          speed: 0.14 + (i % 4) * 0.04,
+          phase: i * 1.15
+        });
+      }
+
+      // 12) 远景星光 + 近景缓慢上浮的冰蓝/暖白月灵光点
+      const starCount = 320;
       const starPos = new Float32Array(starCount * 3);
       for (let i = 0; i < starCount; i++) {
-        starPos[i * 3] = (Math.random() - 0.5) * 140;
-        starPos[i * 3 + 1] = (Math.random() - 0.5) * 40 - 1;
-        starPos[i * 3 + 2] = (Math.random() - 0.5) * 110;
+        starPos[i * 3] = (Math.random() - 0.5) * 170;
+        starPos[i * 3 + 1] = 8 + Math.random() * 28;
+        starPos[i * 3 + 2] = -38 + Math.random() * 90;
       }
       const starGeo = new THREE.BufferGeometry();
       starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-      const starMat = new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.34, transparent: true, opacity: 0.78 });
+      const starMat = new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.36, transparent: true, opacity: 0.68 });
       this.starField = new THREE.Points(starGeo, starMat);
       this.scene.add(this.starField);
+
+      const moteCount = this.isMobile ? 90 : 160;
+      const motePos = new Float32Array(moteCount * 3);
+      const moteCol = new Float32Array(moteCount * 3);
+      this.moteSpeeds = new Float32Array(moteCount);
+      const cBlue = new THREE.Color(0x7dd3fc);
+      const cWarm = new THREE.Color(0xfef3c7);
+      for (let i = 0; i < moteCount; i++) {
+        motePos[i * 3] = (Math.random() - 0.5) * 76;
+        motePos[i * 3 + 1] = 0.4 + Math.random() * 7.6;
+        motePos[i * 3 + 2] = (Math.random() - 0.5) * 48;
+        this.moteSpeeds[i] = 0.25 + Math.random() * 0.48;
+        const pick = i % 3 === 0 ? cWarm : cBlue;
+        moteCol[i * 3] = pick.r;
+        moteCol[i * 3 + 1] = pick.g;
+        moteCol[i * 3 + 2] = pick.b;
+      }
+      const moteGeo = new THREE.BufferGeometry();
+      moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+      moteGeo.setAttribute('color', new THREE.BufferAttribute(moteCol, 3));
+      const moteMat = new THREE.PointsMaterial({
+        size: 0.28, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false
+      });
+      this.spiritMotes = new THREE.Points(moteGeo, moteMat);
+      this.scene.add(this.spiritMotes);
     }
 
-    spawnFlowerCluster(cx, cz, count = 3) {
-      const cluster = new THREE.Group();
-      cluster.position.set(cx, 0, cz);
+    addFlowerCluster(cx, cz, count = 6, spread = 1.6, hMin = 0.30, hMax = 0.68, scaleMin = 0.8, scaleMax = 1.25, minRadius = 0.0) {
+      if (!this.flowerStemInst || !this.flowerCupInst || !this.flowerCoreInst) return;
+      const d = this.flowerDummy;
       for (let i = 0; i < count; i++) {
-        const ang = (i * Math.PI * 2) / count + Math.random() * 0.6;
-        const dist = 0.22 + Math.random() * 0.52;
-        const h = 0.38 + Math.random() * 0.36;
-        const sx = Math.cos(ang) * dist;
-        const sz = Math.sin(ang) * dist;
-        const stem = new THREE.Mesh(this.flowerStemGeo, this.flowerStemMat);
-        stem.scale.set(1, h, 1);
-        stem.position.set(sx, h * 0.5, sz);
+        if (this.flowerCount >= this.maxFlowers) return;
+        const idx = this.flowerCount++;
+        const ang = (i * 2.39996) + (cx * 0.37 + cz * 0.23);
+        const rFrac = Math.sqrt((i + 0.5) / Math.max(1, count));
+        const dist = minRadius + rFrac * Math.max(0.25, spread - minRadius);
+        const px = cx + Math.cos(ang) * dist;
+        const pz = cz + Math.sin(ang) * dist;
+        const rand = (Math.sin(idx * 12.9898 + cx) * 43758.5453) % 1;
+        const u = Math.abs(rand);
+        const h = hMin + u * (hMax - hMin);
+        const sc = scaleMin + ((u * 7.13) % 1) * (scaleMax - scaleMin);
 
-        // 柔和敞口荧光冰蓝喇叭花冠 + 亮白花芯
-        const cup = new THREE.Mesh(this.flowerCupGeo, this.flowerPetalMat);
-        cup.position.set(sx, h + 0.08, sz);
-        cup.rotation.set((Math.random() - 0.5) * 0.32, ang, (Math.random() - 0.5) * 0.32);
-        const core = new THREE.Mesh(this.flowerCoreGeo, this.flowerCoreMat);
-        core.position.set(sx, h + 0.06, sz);
-        cluster.add(stem, cup, core);
+        // 花茎
+        d.position.set(px, h * 0.5, pz);
+        d.rotation.set(0, ang, 0);
+        d.scale.set(sc * 0.9, h, sc * 0.9);
+        d.updateMatrix();
+        this.flowerStemInst.setMatrixAt(idx, d.matrix);
+
+        // 敞口荧光喇叭花冠
+        d.position.set(px, h + 0.07 * sc, pz);
+        d.rotation.set((u - 0.5) * 0.34, ang, (((u * 3.7) % 1) - 0.5) * 0.34);
+        d.scale.setScalar(sc);
+        d.updateMatrix();
+        this.flowerCupInst.setMatrixAt(idx, d.matrix);
+
+        // 亮白花芯
+        d.position.set(px, h + 0.055 * sc, pz);
+        d.rotation.set(0, 0, 0);
+        d.scale.setScalar(sc);
+        d.updateMatrix();
+        this.flowerCoreInst.setMatrixAt(idx, d.matrix);
       }
-      this.scene.add(cluster);
-      this.silverFlowers.push(cluster);
+    }
+
+    commitFlowerInstances() {
+      if (!this.flowerStemInst || !this.flowerCupInst || !this.flowerCoreInst) return;
+      this.flowerStemInst.count = this.flowerCount;
+      this.flowerCupInst.count = this.flowerCount;
+      this.flowerCoreInst.count = this.flowerCount;
+      this.flowerStemInst.instanceMatrix.needsUpdate = true;
+      this.flowerCupInst.instanceMatrix.needsUpdate = true;
+      this.flowerCoreInst.instanceMatrix.needsUpdate = true;
     }
 
     syncObstacles(obstacles) {
       if (this.clockworkPillars) return;
       this.clockworkPillars = [];
+      const noOutline = { visible: false };
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4875, roughness: 0.78, metalness: 0.14 });
       const baseMat = new THREE.MeshStandardMaterial({ color: 0x263156, roughness: 0.86, metalness: 0.1 });
       const ringMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x60a5fa, emissiveIntensity: 0.72, roughness: 0.22, metalness: 0.45 });
       const coreMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde68a, emissiveIntensity: 1.15, roughness: 0.15 });
+      ringMat.userData.outlineParameters = noOutline;
+      coreMat.userData.outlineParameters = noOutline;
 
       for (const obs of obstacles) {
         const p3 = worldTo3D(obs.x, obs.y);
@@ -688,10 +1143,9 @@
         const crescent = new THREE.Mesh(new THREE.TorusGeometry(r3 * 0.86, 0.1, 10, 32, Math.PI * 1.5), ringMat);
         crescent.rotation.x = Math.PI * 0.35;
         gearRing.add(crescent);
-        const moonHalo = new THREE.Mesh(
-          new THREE.TorusGeometry(r3 * 0.62, 0.045, 8, 28),
-          new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.82 })
-        );
+        const moonHaloMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.82 });
+        moonHaloMat.userData.outlineParameters = noOutline;
+        const moonHalo = new THREE.Mesh(new THREE.TorusGeometry(r3 * 0.62, 0.045, 8, 28), moonHaloMat);
         moonHalo.rotation.x = -Math.PI * 0.35;
         gearRing.add(moonHalo);
 
@@ -704,10 +1158,10 @@
         this.scene.add(g);
         this.clockworkPillars.push({ group: g, gearRing, crystal, spin: obs.spin || 0.4 });
 
-        // 在石柱脚下种两簇发光蓝花
-        this.spawnFlowerCluster(p3.x + r3 + 0.35, p3.z + 0.35, 2);
-        this.spawnFlowerCluster(p3.x - r3 - 0.35, p3.z - 0.25, 2);
+        // 在石柱脚下围绕一圈发光蓝花（通过 InstancedMesh 合批）
+        this.addFlowerCluster(p3.x, p3.z, this.isMobile ? 8 : 12, r3 + 1.15, 0.28, 0.56, 0.78, 1.15, r3 + 0.28);
       }
+      this.commitFlowerInstances();
     }
 
     initDynamicVFX() {
@@ -1796,10 +2250,139 @@
       }
     }
 
-    renderOverlay2D(state) {
+    renderOverlay2D(state, mode = 'playing') {
       if (!this.overlayCtx) return;
       const ctx = this.overlayCtx;
       ctx.clearRect(0, 0, this.width, this.height);
+
+      // 屏幕外掉落物边缘方向导航指示（仅战斗中显示，按 gear -> cleanse -> bench 优先级绘制确保浮环置顶）
+      if (mode === 'playing' && state && state.player && Array.isArray(state.pickups) && state.pickups.length > 0) {
+        const padX = this.isMobile ? 32 : 44;
+        const padTop = this.isMobile ? 48 : 58;
+        const padBottom = this.isMobile ? 32 : 42;
+        if (this.width > padX * 2 + 10 && this.height > padTop + padBottom + 10) {
+          const cx = this.width * 0.5;
+          const cy = this.height * 0.5;
+          const minX = padX;
+          const maxX = this.width - padX;
+          const minY = padTop;
+          const maxY = this.height - padBottom;
+          const inset = this.isMobile ? 15 : 18;
+          const badgeFont = this.isMobile ? 10 : 11;
+          const priorityOrder = ['gear', 'cleanse', 'bench'];
+
+          for (const targetKind of priorityOrder) {
+            for (const item of state.pickups) {
+              if ((item.kind || 'gear') !== targetKind) continue;
+              const p3 = worldTo3D(item.x, item.y);
+              this.tmpVec3.set(p3.x, 1.0, p3.z).project(this.camera);
+              const sx = (this.tmpVec3.x * 0.5 + 0.5) * this.width;
+              const sy = (-this.tmpVec3.y * 0.5 + 0.5) * this.height;
+              const inFront = this.tmpVec3.z >= -1 && this.tmpVec3.z <= 1;
+              if (inFront && sx >= 18 && sx <= this.width - 18 && sy >= 18 && sy <= this.height - 18) continue;
+
+              let dx = sx - cx;
+              let dy = sy - cy;
+              if (this.tmpVec3.z > 1) {
+                dx = -dx;
+                dy = -dy;
+              }
+              if (Math.hypot(dx, dy) < 1e-4) {
+                dx = 0;
+                dy = 1;
+              }
+
+              let tMin = Infinity;
+              if (dx > 1e-6) tMin = Math.min(tMin, (maxX - cx) / dx);
+              else if (dx < -1e-6) tMin = Math.min(tMin, (minX - cx) / dx);
+              if (dy > 1e-6) tMin = Math.min(tMin, (maxY - cy) / dy);
+              else if (dy < -1e-6) tMin = Math.min(tMin, (minY - cy) / dy);
+              tMin = Math.max(0, tMin);
+
+              const ax = cx + dx * tMin;
+              const ay = cy + dy * tMin;
+              const angle = Math.atan2(dy, dx);
+              const isBench = targetKind === 'bench';
+              const isCleanse = targetKind === 'cleanse';
+              const phase = item.phase || 0;
+
+              const mainColor = isBench ? '#fef08a' : (isCleanse ? '#7dd3fc' : '#fde047');
+              const glowColor = isBench ? '#38bdf8' : (isCleanse ? '#38bdf8' : '#f59e0b');
+              const strokeColor = isBench
+                ? 'rgba(103, 232, 249, 0.94)'
+                : (isCleanse ? 'rgba(125, 211, 252, 0.82)' : 'rgba(253, 224, 71, 0.78)');
+              const icon = isBench ? '✦' : (isCleanse ? '🔔' : '⚙');
+              const pulse = isBench
+                ? Math.sin(this.time * 6.2)
+                : Math.sin(this.time * 3.4 + phase);
+              const scale = (this.isMobile ? 0.92 : 1.0) * (isBench ? 1.06 + pulse * 0.14 : 1.0 + pulse * 0.06);
+              const alpha = isBench ? 0.88 + pulse * 0.12 : 0.84 + pulse * 0.12;
+
+              // 锐利双翼箭头（Chevron / 菱形尖标）
+              ctx.save();
+              ctx.globalAlpha = Math.max(0.45, Math.min(1, alpha));
+              ctx.translate(ax, ay);
+              ctx.rotate(angle);
+              ctx.scale(scale, scale);
+              ctx.shadowColor = glowColor;
+              ctx.shadowBlur = isBench ? 14 : 9;
+              ctx.beginPath();
+              ctx.moveTo(8, 0);
+              ctx.lineTo(-7, 6.5);
+              ctx.lineTo(-3.5, 0);
+              ctx.lineTo(-7, -6.5);
+              ctx.closePath();
+              ctx.fillStyle = mainColor;
+              ctx.fill();
+              ctx.shadowBlur = 0;
+              ctx.strokeStyle = '#0b1328';
+              ctx.lineWidth = 1.6;
+              ctx.lineJoin = 'round';
+              ctx.stroke();
+              if (isBench) {
+                ctx.beginPath();
+                ctx.moveTo(4.5, 0);
+                ctx.lineTo(-2.5, 2.8);
+                ctx.lineTo(-0.5, 0);
+                ctx.lineTo(-2.5, -2.8);
+                ctx.closePath();
+                ctx.fillStyle = '#67e8f9';
+                ctx.fill();
+              }
+              ctx.restore();
+
+              // 箭头内侧缩进距离徽章
+              const distM = Math.max(1, Math.round(Math.hypot(item.x - state.player.x, item.y - state.player.y) / PX_PER_UNIT));
+              const label = `${icon}${distM}m`;
+              ctx.save();
+              ctx.globalAlpha = Math.max(0.55, Math.min(1, alpha));
+              ctx.font = `700 ${badgeFont}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+              const textW = ctx.measureText(label).width;
+              const bw = Math.ceil(textW + (this.isMobile ? 9 : 11));
+              const bh = this.isMobile ? 16 : 18;
+              const bxRaw = ax - Math.cos(angle) * (inset + bw * 0.25);
+              const byRaw = ay - Math.sin(angle) * (inset + bh * 0.35);
+              const bx = Math.max(6, Math.min(this.width - bw - 6, bxRaw - bw * 0.5));
+              const by = Math.max(6, Math.min(this.height - bh - 6, byRaw - bh * 0.5));
+              ctx.fillStyle = 'rgba(10, 16, 36, 0.84)';
+              ctx.strokeStyle = strokeColor;
+              ctx.lineWidth = 1.1;
+              ctx.shadowColor = glowColor;
+              ctx.shadowBlur = isBench ? 10 : 6;
+              ctx.beginPath();
+              ctx.roundRect(bx, by, bw, bh, bh * 0.5);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+              ctx.stroke();
+              ctx.fillStyle = '#f8fafc';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(label, bx + bw * 0.5, by + bh * 0.5 + 0.5);
+              ctx.restore();
+            }
+          }
+        }
+      }
 
       // 对白气泡（投影自 3D 头顶位置，手机端自动换行防遮挡）
       const fontSize = this.isMobile ? 11 : 13;
@@ -1917,7 +2500,28 @@
         this.flowerPetalMat.emissive.copy(this.flowerBlueColor).lerp(this.flowerRedColor, this.flowerAlertBlend);
         this.flowerPetalMat.emissiveIntensity = 1.0 + Math.sin(this.time * 2.6) * 0.25 + this.flowerAlertBlend * 0.55;
       }
-      if (this.starField) this.starField.rotation.y += dt * 0.014;
+      if (this.starField) this.starField.rotation.y += dt * 0.01;
+      if (this.hangingVines) {
+        for (const v of this.hangingVines) {
+          v.group.rotation.z = Math.sin(this.time * 0.85 + v.phase) * 0.055;
+          v.group.rotation.y = v.baseRotY + Math.cos(this.time * 0.55 + v.phase) * 0.08;
+        }
+      }
+      if (this.mistPlanes) {
+        for (const m of this.mistPlanes) {
+          m.mesh.position.x = m.baseX + Math.sin(this.time * m.speed + m.phase) * m.amp;
+        }
+      }
+      if (this.spiritMotes && this.moteSpeeds) {
+        const pos = this.spiritMotes.geometry.attributes.position;
+        for (let i = 0; i < this.moteSpeeds.length; i++) {
+          let ny = pos.getY(i) + this.moteSpeeds[i] * dt;
+          if (ny > 8.4) ny = 0.35;
+          pos.setY(i, ny);
+          pos.setX(i, pos.getX(i) + Math.sin(this.time * 0.6 + i) * 0.12 * dt);
+        }
+        pos.needsUpdate = true;
+      }
 
       // 更新玩家：桑多涅
       const p = state.player;
@@ -2088,22 +2692,33 @@
       this.syncCrystalTraps(state.crystalTraps || []);
       this.syncTransientFX(state);
 
-      // 哈迪斯式 45° 等距俯视角摄像机（基于真实 dt 的指数阻尼 + 冲刺 FOV 拉伸）
+      // 哈迪斯式 45° 等距俯视角摄像机（基于真实 dt 的指数阻尼 + 0.82 大场地跟随 + 动态阴影追踪）
       if (mode === 'title') {
-        const orbit = Math.sin(this.time * 0.24) * 5.5;
+        const orbit = Math.sin(this.time * 0.24) * 6.5;
         const camDamp = 1 - Math.exp(-5.0 * dt);
-        this.tmpVec3.set(0, 1.35, 0);
-        this.tmpVec3B.set(orbit, 12.5 * this.zoom, 19.5 * this.zoom);
+        this.tmpVec3.set(0, 1.5, -1.5);
+        this.tmpVec3B.set(orbit, 13.0 * this.zoom, 21.5 * this.zoom);
         this.camLook.lerp(this.tmpVec3, camDamp);
         this.camera.position.lerp(this.tmpVec3B, camDamp);
       } else {
-        const focusX = p3.x * 0.68;
-        const focusZ = p3.z * 0.68;
+        const maxFocusX = ARENA_W * 0.5 - 6.0;
+        const maxFocusZ = ARENA_H * 0.5 - 4.0;
+        const focusX = Math.max(-maxFocusX, Math.min(maxFocusX, p3.x * 0.82));
+        const focusZ = Math.max(-maxFocusZ, Math.min(maxFocusZ, p3.z * 0.82));
         const camDamp = 1 - Math.exp(-7.5 * dt);
         this.tmpVec3.set(focusX, 0.9, focusZ);
-        this.tmpVec3B.set(focusX, 23.0 * this.zoom, focusZ + 22.0 * this.zoom);
+        this.tmpVec3B.set(focusX, 23.5 * this.zoom, focusZ + 22.5 * this.zoom);
         this.camLook.lerp(this.tmpVec3, camDamp);
         this.camera.position.lerp(this.tmpVec3B, camDamp);
+      }
+
+      if (this.dirLight && this.dirLightOffset) {
+        this.dirLight.target.position.set(this.camLook.x, 0, this.camLook.z);
+        this.dirLight.position.set(
+          this.camLook.x + this.dirLightOffset.x,
+          this.dirLightOffset.y,
+          this.camLook.z + this.dirLightOffset.z
+        );
       }
 
       // 冲刺起手相机 FOV 拉伸（36 -> 42.0，匹配 test.html 爆发感）
@@ -2127,6 +2742,9 @@
         this.grandMoonRing.rotation.z = Math.PI * 0.8 + Math.sin(this.time * 0.35) * 0.06;
         this.grandMoonInner.rotation.y += dt * 0.45;
       }
+      if (this.grandMoonThird) {
+        this.grandMoonThird.rotation.y -= dt * 0.32;
+      }
       if (this.flowerGlowLight) {
         this.flowerGlowLight.color.copy(this.flowerBlueColor).lerp(this.flowerRedColor, this.flowerAlertBlend);
       }
@@ -2136,7 +2754,7 @@
       } else {
         this.renderer.render(this.scene, this.camera);
       }
-      this.renderOverlay2D(state);
+      this.renderOverlay2D(state, mode);
     }
   }
 

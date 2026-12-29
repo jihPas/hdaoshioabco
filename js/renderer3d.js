@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v4.4》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v4.1.3》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -4027,7 +4027,7 @@
       this.syncCrystalTraps(state.crystalTraps || []);
       this.syncTransientFX(state);
 
-      // 哈迪斯式 45° 等距俯视角摄像机（基于真实 dt 的指数阻尼 + 0.82 大场地跟随 + 动态阴影追踪）
+      // 45° 斜俯视角跟随摄像机（基于真实 dt 的指数阻尼 + 0.82 大场地跟随 + 动态阴影追踪）
       if (mode === 'title') {
         const orbit = Math.sin(this.time * 0.24) * 6.5;
         const camDamp = 1 - Math.exp(-5.0 * dt);

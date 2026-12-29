@@ -33,6 +33,28 @@
   const WORLD_W = 2160;
   const WORLD_H = 1296;
   const PIXELS_PER_METER = 30;
+  const PATH_CELL = 30; // 1m = 30px 导航网格分辨率
+
+  // 可操控角色扩展注册表（与 renderer3d.js 的 MODEL_MANIFEST 解耦对应）
+  const PLAYABLE_ROSTER = {
+    sandrone: {
+      id: 'sandrone',
+      modelKey: 'sandrone',
+      name: '桑多涅',
+      title: '「木偶」· 奇械师',
+      avatar: 'assets/sandrone_avatar.png',
+      enabled: true,
+      speedMult: 1.0,
+      dashCooldown: 2.2,
+      maxHp: 3,
+      gearCost: 3,
+      domainRadiusMeters: 15,
+      domainDuration: 10.0,
+      stunDuration: 2.0,
+      skillName: '极星辉域',
+      summaryShort: '桑多涅 · 15m 极星辉域'
+    }
+  };
   // 脚底光环可见半径 (~1.05 3D 单位 = 31.5px) + 外扩 3m 磁铁拾取范围
   const FOOT_RING_RADIUS = 1.05 * PIXELS_PER_METER;
   const MAGNET_PICKUP_RADIUS = FOOT_RING_RADIUS + 3 * PIXELS_PER_METER; // 121.5px
@@ -141,8 +163,14 @@
 
       this.mode = 'title';
       this.selectedDifficulty = 'easy';
+      this.selectedCharacter = 'sandrone';
       this.hardcore = false;
+      this.lunarBlessing = false;
+      this.configOpen = false;
       this.closeShowcase = false;
+      this.hudRects = [];
+      this.hudProxTimer = 0;
+      this.astarGen = 1;
       this.records = this.loadRecords();
 
       this.keys = new Set();
@@ -169,6 +197,7 @@
         { x: 1560, y: 940, r: 50, spin: 0.30 },
         { x: 1080, y: 980, r: 46, spin: 0.26 }
       ];
+      this.buildPathGrid(21);
 
       this.cacheDOM();
       this.layoutEditing = false;
@@ -186,6 +215,7 @@
       this.initPreviewState();
       this.bindEvents();
       this.refreshRecordsUI();
+      this.refreshConfigModalUI();
 
       this.lastFrameTime = performance.now();
       requestAnimationFrame((now) => this.loop(now));
@@ -202,6 +232,9 @@
         muteIcon: document.getElementById('mute-icon'),
         btnPause: document.getElementById('btn-pause'),
         hud: document.getElementById('hud'),
+        hudLeft: document.querySelector('#hud .hud-left'),
+        hudCenter: document.querySelector('#hud .hud-center'),
+        hudRight: document.querySelector('#hud .hud-right'),
         hudHp: document.getElementById('hud-hp'),
         hudDashBox: document.getElementById('hud-dash-box'),
         hudDashTitle: document.getElementById('hud-dash-title'),
@@ -234,6 +267,19 @@
         screenGameOver: document.getElementById('screen-gameover'),
         diffCards: Array.from(document.querySelectorAll('.diff-card')),
         chkHardcore: document.getElementById('chk-hardcore'),
+        chkLunarBlessing: document.getElementById('chk-lunar-blessing'),
+        btnChallengeConfig: document.getElementById('btn-challenge-config'),
+        configActiveBadge: document.getElementById('config-active-badge'),
+        screenConfig: document.getElementById('screen-config'),
+        btnCloseConfig: document.getElementById('btn-close-config'),
+        btnConfirmConfig: document.getElementById('btn-confirm-config'),
+        configDiffBadge: document.getElementById('config-diff-badge'),
+        configMechSpeed: document.getElementById('config-mech-speed'),
+        configMechPortal: document.getElementById('config-mech-portal'),
+        configMechInterference: document.getElementById('config-mech-interference'),
+        configMechRoster: document.getElementById('config-mech-roster'),
+        modifierCardBlessing: document.getElementById('modifier-card-blessing'),
+        modifierBlessingDesc: document.getElementById('modifier-blessing-desc'),
         btnStart: document.getElementById('btn-start'),
         btnResume: document.getElementById('btn-resume'),
         btnRestartPause: document.getElementById('btn-restart-pause'),
@@ -290,12 +336,47 @@
 
       this.dom.btnStart.addEventListener('click', () => {
         this.sound.playSFX('click');
-        this.hardcore = this.dom.chkHardcore.checked;
+        this.hardcore = Boolean(this.dom.chkHardcore && this.dom.chkHardcore.checked);
+        this.lunarBlessing = Boolean(this.dom.chkLunarBlessing && this.dom.chkLunarBlessing.checked);
+        this.closeConfigModal();
         this.closeShowcase = false;
         this.renderer.targetZoom = 1.0;
         this.dom.zoomBtnLabel.textContent = '近距赏模';
         this.startGame(this.selectedDifficulty);
       });
+
+      if (this.dom.btnChallengeConfig) {
+        this.dom.btnChallengeConfig.addEventListener('click', () => {
+          this.sound.playSFX('click');
+          this.openConfigModal();
+        });
+      }
+      if (this.dom.btnCloseConfig) {
+        this.dom.btnCloseConfig.addEventListener('click', () => this.closeConfigModal());
+      }
+      if (this.dom.btnConfirmConfig) {
+        this.dom.btnConfirmConfig.addEventListener('click', () => {
+          this.sound.playSFX('click');
+          this.closeConfigModal();
+        });
+      }
+      if (this.dom.screenConfig) {
+        this.dom.screenConfig.addEventListener('click', (e) => {
+          if (e.target === this.dom.screenConfig) this.closeConfigModal();
+        });
+      }
+      if (this.dom.chkHardcore) {
+        this.dom.chkHardcore.addEventListener('change', () => {
+          this.hardcore = this.dom.chkHardcore.checked;
+          this.refreshConfigModalUI();
+        });
+      }
+      if (this.dom.chkLunarBlessing) {
+        this.dom.chkLunarBlessing.addEventListener('change', () => {
+          this.lunarBlessing = this.dom.chkLunarBlessing.checked;
+          this.refreshConfigModalUI();
+        });
+      }
 
       this.dom.btnMute.addEventListener('click', () => {
         const muted = this.sound.toggleMute();
@@ -323,8 +404,8 @@
               if (ex) Promise.resolve(ex.call(document)).catch(() => {});
             }
           });
-          document.addEventListener('fullscreenchange', syncFsUI);
-          document.addEventListener('webkitfullscreenchange', syncFsUI);
+          document.addEventListener('fullscreenchange', () => { syncFsUI(); this.refreshHudRects(); });
+          document.addEventListener('webkitfullscreenchange', () => { syncFsUI(); this.refreshHudRects(); });
           syncFsUI();
         }
       }
@@ -368,7 +449,10 @@
 
       this.bindMobileTouchControls();
       this.bindTouchLayoutEditor();
-      window.addEventListener('resize', () => this.applyTouchLayout());
+      window.addEventListener('resize', () => {
+        this.applyTouchLayout();
+        this.refreshHudRects();
+      });
     }
 
     bindMobileTouchControls() {
@@ -704,6 +788,10 @@
         if (code === 'Escape') this.closeTouchLayoutEditor(false);
         return;
       }
+      if (this.configOpen) {
+        if (code === 'Escape') this.closeConfigModal();
+        return;
+      }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
         if (this.mode === 'playing') e.preventDefault();
       }
@@ -726,6 +814,113 @@
       if (!DIFFICULTIES[diffId]) return;
       this.selectedDifficulty = diffId;
       this.dom.diffCards.forEach((c) => c.classList.toggle('selected', c.dataset.diff === diffId));
+      this.refreshConfigModalUI();
+    }
+
+    getWorldSize() {
+      return {
+        w: (this.renderer && this.renderer.worldWidth) || WORLD_W,
+        h: (this.renderer && this.renderer.worldHeight) || WORLD_H
+      };
+    }
+
+    getActiveCharacter() {
+      return PLAYABLE_ROSTER[this.selectedCharacter] || PLAYABLE_ROSTER.sandrone;
+    }
+
+    openConfigModal() {
+      if (!this.dom.screenConfig) return;
+      this.configOpen = true;
+      this.refreshConfigModalUI();
+      this.dom.screenConfig.classList.remove('hidden');
+    }
+
+    closeConfigModal() {
+      if (!this.dom.screenConfig) return;
+      this.configOpen = false;
+      this.dom.screenConfig.classList.add('hidden');
+    }
+
+    refreshConfigModalUI() {
+      const cfg = DIFFICULTIES[this.selectedDifficulty] || DIFFICULTIES.easy;
+      const charCfg = this.getActiveCharacter();
+      const isTriad = this.selectedDifficulty === 'lunartriad';
+      const hardcoreOn = Boolean(this.dom.chkHardcore ? this.dom.chkHardcore.checked : this.hardcore);
+      const blessingChecked = Boolean(this.dom.chkLunarBlessing ? this.dom.chkLunarBlessing.checked : this.lunarBlessing);
+      this.hardcore = hardcoreOn;
+      this.lunarBlessing = blessingChecked;
+
+      if (this.dom.configDiffBadge) {
+        this.dom.configDiffBadge.textContent = cfg.fullName;
+        this.dom.configDiffBadge.className = 'diff-tag ' + (isTriad ? 'triad-tag' : this.selectedDifficulty === 'normal' ? 'normal-tag' : 'easy-tag');
+      }
+      if (this.dom.configMechSpeed) {
+        const pred = cfg.leadPrediction > 0 ? `预判 ${cfg.leadPrediction.toFixed(2)}s` : '无预判';
+        this.dom.configMechSpeed.textContent = `${cfg.pursuerBaseSpeed} → ${cfg.pursuerMaxSpeed} (${pred})`;
+      }
+      if (this.dom.configMechPortal) {
+        this.dom.configMechPortal.textContent = cfg.enablePortals ? `双生门 ${cfg.pairPortalRefresh}s / 伏击 ${cfg.ambushPortalInterval}s` : '未启用';
+      }
+      if (this.dom.configMechInterference) {
+        this.dom.configMechInterference.textContent = cfg.enableInterference ? `每 ${cfg.interferenceInterval}s 触发月反应` : '未启用';
+      }
+      if (this.dom.configMechRoster) {
+        this.dom.configMechRoster.textContent = charCfg.summaryShort;
+      }
+      if (this.dom.modifierCardBlessing) {
+        this.dom.modifierCardBlessing.classList.toggle('is-inactive', !isTriad);
+        this.dom.modifierCardBlessing.classList.toggle('is-active', isTriad && blessingChecked);
+      }
+      if (this.dom.modifierBlessingDesc) {
+        this.dom.modifierBlessingDesc.textContent = isTriad
+          ? '引力干涉冷却缩短 16%，且哥伦比娅追击移速提高 7%。'
+          : '仅在「三月重临」难度下生效（已勾选后切换难度即可启用）。';
+      }
+      if (this.dom.configActiveBadge) {
+        const activeCount = (hardcoreOn ? 1 : 0) + (isTriad && blessingChecked ? 1 : 0);
+        this.dom.configActiveBadge.textContent = String(activeCount);
+        this.dom.configActiveBadge.classList.toggle('hidden', activeCount === 0);
+      }
+    }
+
+    refreshHudRects() {
+      const candidates = [this.dom.hudLeft, this.dom.hudCenter, this.dom.hudRight, this.dom.debuffBanner];
+      this.hudRects = [];
+      for (const el of candidates) {
+        if (!el || el.classList.contains('hidden')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          this.hudRects.push({ el, left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+        }
+      }
+    }
+
+    clearHudProximity() {
+      for (const el of [this.dom.hudLeft, this.dom.hudCenter, this.dom.hudRight, this.dom.debuffBanner]) {
+        if (el) el.classList.remove('hud-near');
+      }
+    }
+
+    updateHudProximity(dt) {
+      if (!this.renderer || typeof this.renderer.getActorScreenPos !== 'function') return;
+      this.hudProxTimer -= dt;
+      if (this.hudProxTimer > 0) return;
+      this.hudProxTimer = 0.1;
+      if (!this.hudRects.length) this.refreshHudRects();
+      const st = this.state;
+      if (!st || !st.player || !st.columbina) return;
+      const pPos = this.renderer.getActorScreenPos(st.player.x, st.player.y, 1.6);
+      const cPos = this.renderer.getActorScreenPos(st.columbina.x, st.columbina.y, 1.9);
+      const pad = 34;
+      for (const item of this.hudRects) {
+        if (item.el.classList.contains('hidden')) {
+          item.el.classList.remove('hud-near');
+          continue;
+        }
+        const pIn = pPos.visible && pPos.x >= item.left - pad && pPos.x <= item.right + pad && pPos.y >= item.top - pad && pPos.y <= item.bottom + pad;
+        const cIn = cPos.visible && cPos.x >= item.left - pad && cPos.x <= item.right + pad && cPos.y >= item.top - pad && cPos.y <= item.bottom + pad;
+        item.el.classList.toggle('hud-near', pIn || cIn);
+      }
     }
 
     loadRecords() {
@@ -784,12 +979,17 @@
     startGame(diffId) {
       this.selectDifficulty(diffId);
       const cfg = DIFFICULTIES[diffId];
+      const charCfg = this.getActiveCharacter();
       this.mode = 'playing';
-      const maxHp = this.hardcore ? 1 : 3;
+      const maxHp = this.hardcore ? 1 : charCfg.maxHp;
+      const activeBlessing = Boolean(this.lunarBlessing && diffId === 'lunartriad');
+      this.buildPathGrid(21);
 
       this.state = {
         difficulty: diffId,
         cfg,
+        character: charCfg,
+        lunarBlessing: activeBlessing,
         obstacles: this.obstacles,
         timeElapsed: 0,
         score: 0,
@@ -800,13 +1000,15 @@
         player: {
           x: 560, y: 648, vx: 0, vy: 0, radius: 18, walkPhase: 0,
           facingX: 1, facingY: 0,
-          hp: maxHp, maxHp, invulnTimer: 0.8, dashCooldown: 0, dashMaxCooldown: 2.2,
+          hp: maxHp, maxHp, invulnTimer: 0.8, dashCooldown: 0, dashMaxCooldown: charCfg.dashCooldown,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
           speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false,
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
-          x: 1600, y: 648, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false
+          x: 1600, y: 648, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false,
+          dirX: -1, dirY: 0, path: [], pathIndex: 0, pathRecalcTimer: 0,
+          goalX: 560, goalY: 648, stuckTimer: 0, lastCheckX: 1600, lastCheckY: 648
         },
         polarDomain: null,
         crystalTraps: [],
@@ -849,10 +1051,13 @@
       this.dom.btnPause.classList.remove('hidden');
       this.dom.debuffBanner.classList.add('hidden');
       this.dom.warningToast.classList.add('hidden');
-      this.dom.hudDifficulty.textContent = cfg.fullName;
+      this.dom.hudDifficulty.textContent = activeBlessing ? `${cfg.fullName} · 月华加护` : cfg.fullName;
       this.dom.hudDifficulty.classList.toggle('triad', diffId === 'lunartriad');
       this.dom.hudInterferenceBox.classList.toggle('hidden', !cfg.enableInterference);
       this.dom.hudPortalStatus.classList.toggle('hidden', !cfg.enablePortals);
+      this.clearHudProximity();
+      this.hudProxTimer = 0;
+      this.refreshHudRects();
       this.syncMobileControlsVisibility();
 
       this.sound.unlock();
@@ -882,8 +1087,10 @@
       this.dom.screenPause.classList.add('hidden');
       this.dom.screenGameOver.classList.add('hidden');
       this.dom.screenTitle.classList.remove('hidden');
+      this.clearHudProximity();
       this.syncMobileControlsVisibility();
       this.refreshRecordsUI();
+      this.refreshConfigModalUI();
     }
 
     loop(now) {
@@ -920,25 +1127,28 @@
       this.updatePickups(dt);
       this.checkPursuitCollision();
       this.updateEffects(dt);
+      this.updateHudProximity(dt);
       this.updateHUD();
     }
 
     triggerMainSkill() {
       const st = this.state;
       const p = st.player;
-      if (p.gearCharges < 3) return;
+      const charCfg = st.character || this.getActiveCharacter();
+      if (p.gearCharges < charCfg.gearCost) return;
       p.gearCharges = 0;
+      const radiusPx = charCfg.domainRadiusMeters * PIXELS_PER_METER;
       st.polarDomain = {
-        x: p.x, y: p.y, radius: 15 * PIXELS_PER_METER,
-        duration: 10.0, remaining: 10.0
+        x: p.x, y: p.y, radius: radiusPx,
+        duration: charCfg.domainDuration, remaining: charCfg.domainDuration
       };
       p.inPolarDomain = true;
       p.dashCooldown = 0;
       st.screenShake = Math.max(st.screenShake, 0.28);
       this.sound.playSFX('domain_cast');
       this.spawnBurst(p.x, p.y, '#7dd3fc', 26, 220);
-      st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: 15 * PIXELS_PER_METER + 40, speed: 680, color: '#38bdf8' });
-      st.floatingTexts.push({ x: p.x, y: p.y - 30, text: '✦ 15m 极星辉域展开!', color: '#bae6fd', size: 15, life: 1.35, maxLife: 1.35 });
+      st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: radiusPx + 40, speed: 680, color: '#38bdf8' });
+      st.floatingTexts.push({ x: p.x, y: p.y - 30, text: `✦ ${charCfg.domainRadiusMeters}m ${charCfg.skillName}展开!`, color: '#bae6fd', size: 15, life: 1.35, maxLife: 1.35 });
       this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneDomain), 2.5);
     }
 
@@ -971,11 +1181,12 @@
       p.dashBufferTimer = 0;
 
       if (st.polarDomain && p.inPolarDomain) {
-        // 辉域内替换为【解算射击】眩晕哥伦比娅 2s
+        // 辉域内替换为【解算射击】眩晕哥伦比娅
+        const stunSec = (st.character || this.getActiveCharacter()).stunDuration;
         p.dashCooldown = p.dashMaxCooldown;
         p.invulnTimer = Math.max(p.invulnTimer, 0.22);
         st.beams.push({ fromX: p.x, fromY: p.y, toX: c.x, toY: c.y, life: 0.42, maxLife: 0.42 });
-        c.stunTimer = 2.0;
+        c.stunTimer = stunSec;
         c.vx = 0; c.vy = 0;
         c.channeling = false;
         st.ambushPortal = null;
@@ -984,7 +1195,7 @@
         this.sound.playSFX('laser_shoot');
         this.sound.playSFX('stun_hit');
         this.spawnBurst(c.x, c.y, '#a855f7', 18, 175);
-        st.floatingTexts.push({ x: c.x, y: c.y - 30, text: '✦ 解算射击! 眩晕 2.0s +150', color: '#bae6fd', size: 14, life: 1.2, maxLife: 1.2 });
+        st.floatingTexts.push({ x: c.x, y: c.y - 30, text: `✦ 解算射击! 眩晕 ${stunSec.toFixed(1)}s +150`, color: '#bae6fd', size: 14, life: 1.2, maxLife: 1.2 });
         this.pushBubble('columbina', this.pickLine(DIALOGUE_POOLS.columbinaStun), 2.5);
         return true;
       }
@@ -1067,7 +1278,8 @@
       if (len > 0) { ix /= len; iy /= len; }
 
       const riding = p.benchTimer > 0;
-      let speed = st.cfg.playerSpeed;
+      const charSpeedMult = (st.character || this.getActiveCharacter()).speedMult;
+      let speed = st.cfg.playerSpeed * charSpeedMult;
       if (st.activeDebuff && st.activeDebuff.type === 'electro') speed *= (riding ? 0.89 : 0.78);
       if (p.crystalSlowTimer > 0) speed *= (riding ? 0.85 : CRYSTAL_SLOW_MULT);
       if (p.speedBoostTimer > 0) speed *= 1.18;
@@ -1150,6 +1362,7 @@
         if (st.ambushPortal.elapsed >= st.ambushPortal.telegraphDuration) {
           this.spawnBurst(c.x, c.y, '#f472b6', 16, 150);
           c.x = st.ambushPortal.toX; c.y = st.ambushPortal.toY;
+          c.path = []; c.pathIndex = 0; c.pathRecalcTimer = 0;
           c.channeling = false; st.ambushPortal = null;
           st.screenShake = Math.max(st.screenShake, 0.35);
           this.spawnBurst(c.x, c.y, '#e879f9', 22, 185);
@@ -1158,15 +1371,306 @@
       }
     }
 
+    buildPathGrid(pursuerRadius = 21) {
+      const { w, h } = this.getWorldSize();
+      const cols = Math.ceil(w / PATH_CELL);
+      const rows = Math.ceil(h / PATH_CELL);
+      const total = cols * rows;
+      this.pathCols = cols;
+      this.pathRows = rows;
+      if (!this.pathGrid || this.pathGrid.length !== total) {
+        this.pathGrid = new Uint8Array(total);
+        this.astarG = new Float32Array(total);
+        this.astarF = new Float32Array(total);
+        this.astarParent = new Int32Array(total);
+        this.astarStamp = new Uint32Array(total);
+        this.astarHeap = new Int32Array(total);
+        this.astarHeapPos = new Int32Array(total);
+      } else {
+        this.pathGrid.fill(0);
+      }
+      const borderPad = 20 + pursuerRadius + 4;
+      const inflate = pursuerRadius + 10;
+      for (let r = 0; r < rows; r++) {
+        const cy = (r + 0.5) * PATH_CELL;
+        for (let c = 0; c < cols; c++) {
+          const cx = (c + 0.5) * PATH_CELL;
+          let blocked = (cx < borderPad || cx > w - borderPad || cy < borderPad || cy > h - borderPad);
+          if (!blocked) {
+            for (const obs of this.obstacles) {
+              const dx = cx - obs.x;
+              const dy = cy - obs.y;
+              const minD = obs.r + inflate;
+              if (dx * dx + dy * dy < minD * minD) {
+                blocked = true;
+                break;
+              }
+            }
+          }
+          this.pathGrid[r * cols + c] = blocked ? 1 : 0;
+        }
+      }
+    }
+
+    worldToCell(wx, wy) {
+      return {
+        col: Math.max(0, Math.min(this.pathCols - 1, Math.floor(wx / PATH_CELL))),
+        row: Math.max(0, Math.min(this.pathRows - 1, Math.floor(wy / PATH_CELL)))
+      };
+    }
+
+    cellToWorld(col, row) {
+      return { x: (col + 0.5) * PATH_CELL, y: (row + 0.5) * PATH_CELL };
+    }
+
+    isCellWalkable(col, row) {
+      if (col < 0 || row < 0 || col >= this.pathCols || row >= this.pathRows) return false;
+      return this.pathGrid[row * this.pathCols + col] === 0;
+    }
+
+    findNearestWalkableCell(col, row) {
+      if (this.isCellWalkable(col, row)) return { col, row };
+      const maxRad = 10;
+      for (let rad = 1; rad <= maxRad; rad++) {
+        let best = null;
+        let bestD2 = Infinity;
+        for (let dr = -rad; dr <= rad; dr++) {
+          for (let dc = -rad; dc <= rad; dc++) {
+            if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
+            const nc = col + dc;
+            const nr = row + dr;
+            if (!this.isCellWalkable(nc, nr)) continue;
+            const d2 = dc * dc + dr * dr;
+            if (d2 < bestD2) {
+              bestD2 = d2;
+              best = { col: nc, row: nr };
+            }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
+
+    hasLineOfSight(x1, y1, x2, y2, clearance = 27) {
+      const { w, h } = this.getWorldSize();
+      const pad = 20 + Math.max(0, clearance - 4);
+      if (x1 < pad || x1 > w - pad || y1 < pad || y1 > h - pad) return false;
+      if (x2 < pad || x2 > w - pad || y2 < pad || y2 > h - pad) return false;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      for (const obs of this.obstacles) {
+        let t = 0;
+        if (lenSq > 1e-6) {
+          t = Math.max(0, Math.min(1, ((obs.x - x1) * dx + (obs.y - y1) * dy) / lenSq));
+        }
+        const px = x1 + dx * t;
+        const py = y1 + dy * t;
+        const minD = obs.r + clearance;
+        const ex = obs.x - px;
+        const ey = obs.y - py;
+        if (ex * ex + ey * ey < minD * minD) return false;
+      }
+      return true;
+    }
+
+    findPathAStar(startX, startY, goalX, goalY, clearance = 27) {
+      if (!this.pathGrid) this.buildPathGrid(21);
+      const cols = this.pathCols;
+      const sCell = this.worldToCell(startX, startY);
+      const gCell = this.worldToCell(goalX, goalY);
+      const sWalk = this.findNearestWalkableCell(sCell.col, sCell.row);
+      const gWalk = this.findNearestWalkableCell(gCell.col, gCell.row);
+      const safeGoal = this.nudgeOutOfObstacles(goalX, goalY, clearance);
+      if (!sWalk || !gWalk) return [safeGoal];
+
+      const startIdx = sWalk.row * cols + sWalk.col;
+      const goalIdx = gWalk.row * cols + gWalk.col;
+      if (startIdx === goalIdx) return [safeGoal];
+
+      this.astarGen += 2;
+      if (this.astarGen > 0x7ffffff0) {
+        this.astarStamp.fill(0);
+        this.astarGen = 1;
+      }
+      const openStamp = this.astarGen;
+      const closedStamp = this.astarGen + 1;
+
+      const gArr = this.astarG;
+      const fArr = this.astarF;
+      const parentArr = this.astarParent;
+      const stampArr = this.astarStamp;
+      const heap = this.astarHeap;
+      const heapPos = this.astarHeapPos;
+      let heapSize = 0;
+
+      const swapHeap = (i, j) => {
+        const a = heap[i];
+        const b = heap[j];
+        heap[i] = b;
+        heap[j] = a;
+        heapPos[b] = i;
+        heapPos[a] = j;
+      };
+      const siftUp = (idx) => {
+        let i = idx;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (fArr[heap[i]] < fArr[heap[p]]) {
+            swapHeap(i, p);
+            i = p;
+          } else break;
+        }
+      };
+      const siftDown = (idx) => {
+        let i = idx;
+        while (true) {
+          const l = (i << 1) + 1;
+          const r = l + 1;
+          let smallest = i;
+          if (l < heapSize && fArr[heap[l]] < fArr[heap[smallest]]) smallest = l;
+          if (r < heapSize && fArr[heap[r]] < fArr[heap[smallest]]) smallest = r;
+          if (smallest !== i) {
+            swapHeap(i, smallest);
+            i = smallest;
+          } else break;
+        }
+      };
+      const pushHeap = (node) => {
+        heap[heapSize] = node;
+        heapPos[node] = heapSize;
+        siftUp(heapSize++);
+      };
+      const popHeap = () => {
+        const top = heap[0];
+        heapSize--;
+        if (heapSize > 0) {
+          heap[0] = heap[heapSize];
+          heapPos[heap[0]] = 0;
+          siftDown(0);
+        }
+        return top;
+      };
+
+      const hOctile = (c, r) => {
+        const dx = Math.abs(gWalk.col - c);
+        const dy = Math.abs(gWalk.row - r);
+        return (dx > dy ? dx + 0.41421356 * dy : dy + 0.41421356 * dx);
+      };
+
+      gArr[startIdx] = 0;
+      fArr[startIdx] = hOctile(sWalk.col, sWalk.row);
+      parentArr[startIdx] = -1;
+      stampArr[startIdx] = openStamp;
+      pushHeap(startIdx);
+
+      const DIRS = [
+        [1, 0, 1.0], [-1, 0, 1.0], [0, 1, 1.0], [0, -1, 1.0],
+        [1, 1, 1.41421356], [1, -1, 1.41421356], [-1, 1, 1.41421356], [-1, -1, 1.41421356]
+      ];
+      let found = false;
+
+      while (heapSize > 0) {
+        const cur = popHeap();
+        if (cur === goalIdx) { found = true; break; }
+        stampArr[cur] = closedStamp;
+        const cc = cur % cols;
+        const cr = (cur - cc) / cols;
+        const curG = gArr[cur];
+
+        for (let d = 0; d < 8; d++) {
+          const dc = DIRS[d][0];
+          const dr = DIRS[d][1];
+          const nc = cc + dc;
+          const nr = cr + dr;
+          if (!this.isCellWalkable(nc, nr)) continue;
+          // 严格防切角：斜向移动要求两个正交邻格同时可通行
+          if (dc !== 0 && dr !== 0) {
+            if (!this.isCellWalkable(cc + dc, cr) || !this.isCellWalkable(cc, cr + dr)) continue;
+          }
+          const nIdx = nr * cols + nc;
+          if (stampArr[nIdx] === closedStamp) continue;
+          const tentativeG = curG + DIRS[d][2];
+          if (stampArr[nIdx] !== openStamp) {
+            gArr[nIdx] = tentativeG;
+            fArr[nIdx] = tentativeG + hOctile(nc, nr);
+            parentArr[nIdx] = cur;
+            stampArr[nIdx] = openStamp;
+            pushHeap(nIdx);
+          } else if (tentativeG < gArr[nIdx]) {
+            gArr[nIdx] = tentativeG;
+            fArr[nIdx] = tentativeG + hOctile(nc, nr);
+            parentArr[nIdx] = cur;
+            siftUp(heapPos[nIdx]);
+          }
+        }
+      }
+
+      if (!found) return [safeGoal];
+      const rev = [];
+      let trace = goalIdx;
+      while (trace !== -1 && trace !== startIdx) {
+        const tc = trace % cols;
+        const tr = (trace - tc) / cols;
+        rev.push(this.cellToWorld(tc, tr));
+        trace = parentArr[trace];
+      }
+      rev.reverse();
+      if (rev.length > 0) rev[rev.length - 1] = safeGoal;
+      else rev.push(safeGoal);
+      return rev;
+    }
+
+    smoothPath(startX, startY, rawPath, clearance = 27) {
+      if (!rawPath || rawPath.length <= 1) return rawPath || [];
+      const out = [];
+      let anchorX = startX;
+      let anchorY = startY;
+      let idx = 0;
+      while (idx < rawPath.length) {
+        let furthest = idx;
+        for (let j = rawPath.length - 1; j > idx; j--) {
+          if (this.hasLineOfSight(anchorX, anchorY, rawPath[j].x, rawPath[j].y, clearance)) {
+            furthest = j;
+            break;
+          }
+        }
+        const wp = rawPath[furthest];
+        out.push(wp);
+        anchorX = wp.x;
+        anchorY = wp.y;
+        idx = furthest + 1;
+      }
+      return out;
+    }
+
     updateColumbina(dt) {
       const st = this.state, cfg = st.cfg, p = st.player, c = st.columbina;
-      if (c.stunTimer > 0) { c.stunTimer = Math.max(0, c.stunTimer - dt); c.vx = 0; c.vy = 0; return; }
+      if (c.stunTimer > 0) {
+        c.stunTimer = Math.max(0, c.stunTimer - dt);
+        c.vx = 0; c.vy = 0;
+        c.stuckTimer = 0;
+        return;
+      }
       let speed = Math.min(cfg.pursuerMaxSpeed, cfg.pursuerBaseSpeed + st.timeElapsed * cfg.speedRampPerSec);
+      if (st.lunarBlessing) speed *= 1.07;
       if (st.ambushPortal) speed *= 0.38;
 
-      let targetX = p.x + p.vx * cfg.leadPrediction;
-      let targetY = p.y + p.vy * cfg.leadPrediction;
+      const clearance = c.radius + 6;
+      // 提前量预测（若落入障碍物或出界则自动回退到玩家当前坐标）
+      let targetX = p.x;
+      let targetY = p.y;
+      if (cfg.leadPrediction > 0) {
+        const predX = p.x + p.vx * cfg.leadPrediction;
+        const predY = p.y + p.vy * cfg.leadPrediction;
+        if (this.hasLineOfSight(p.x, p.y, predX, predY, c.radius + 4)) {
+          targetX = predX;
+          targetY = predY;
+        }
+      }
 
+      // 兼容双生传送门抄近路逻辑
       if (cfg.enablePortals && st.portalPair && st.portalPair.cooldown <= 0 && !st.ambushPortal) {
         const pair = st.portalPair;
         const directDist = Math.hypot(p.x - c.x, p.y - c.y);
@@ -1181,33 +1685,109 @@
           if (Math.hypot(c.x - entry.x, c.y - entry.y) <= pair.radius + 8) {
             this.spawnBurst(c.x, c.y, '#c084fc', 16, 140);
             c.x = exit.x; c.y = exit.y; pair.cooldown = 4.2; pair.lockTarget = null;
+            c.path = []; c.pathIndex = 0; c.pathRecalcTimer = 0;
             st.screenShake = Math.max(st.screenShake, 0.3);
             this.sound.playSFX('teleport');
           }
         }
       }
 
-      const dx = targetX - c.x, dy = targetY - c.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      let dirX = dx / dist, dirY = dy / dist;
-      for (const obs of this.obstacles) {
-        const ox = obs.x - c.x, oy = obs.y - c.y;
-        const oDist = Math.hypot(ox, oy);
-        const avoidRange = obs.r + c.radius + 36;
-        if (oDist < avoidRange && oDist > 1) {
-          const dot = (ox / oDist) * dirX + (oy / oDist) * dirY;
-          if (dot > 0.2) {
-            const tx1 = -oy / oDist, ty1 = ox / oDist, tx2 = oy / oDist, ty2 = -ox / oDist;
-            const pick = (tx1 * dirX + ty1 * dirY) >= (tx2 * dirX + ty2 * dirY);
-            const w = ((avoidRange - oDist) / avoidRange) * 1.35;
-            dirX += (pick ? tx1 : tx2) * w; dirY += (pick ? ty1 : ty2) * w;
+      if (!c.path) c.path = [];
+      let desiredX = targetX;
+      let desiredY = targetY;
+
+      // 若能无障碍直视目标，直接直线追击（跳过 A* 零开销）
+      if (this.hasLineOfSight(c.x, c.y, targetX, targetY, clearance)) {
+        c.path.length = 0;
+        c.pathIndex = 0;
+        c.pathRecalcTimer = 0;
+      } else {
+        c.pathRecalcTimer = (c.pathRecalcTimer || 0) - dt;
+        const goalMoved = Math.hypot(targetX - (c.goalX ?? targetX), targetY - (c.goalY ?? targetY));
+        const needRecalc = c.pathRecalcTimer <= 0 || goalMoved > 1.5 * PATH_CELL || c.pathIndex >= c.path.length;
+        if (needRecalc) {
+          const raw = this.findPathAStar(c.x, c.y, targetX, targetY, clearance);
+          c.path = this.smoothPath(c.x, c.y, raw, clearance);
+          c.pathIndex = 0;
+          c.goalX = targetX;
+          c.goalY = targetY;
+          c.pathRecalcTimer = 0.18;
+        }
+        // 前向视线跳点与航点切换
+        while (c.pathIndex < c.path.length - 1) {
+          const wp = c.path[c.pathIndex];
+          const nextWp = c.path[c.pathIndex + 1];
+          if (Math.hypot(wp.x - c.x, wp.y - c.y) <= 20 || this.hasLineOfSight(c.x, c.y, nextWp.x, nextWp.y, clearance)) {
+            c.pathIndex++;
+          } else {
+            break;
           }
         }
+        if (c.pathIndex < c.path.length) {
+          desiredX = c.path[c.pathIndex].x;
+          desiredY = c.path[c.pathIndex].y;
+        }
       }
-      const norm = Math.hypot(dirX, dirY) || 1;
-      c.vx = (dirX / norm) * speed;
-      c.vy = (dirY / norm) * speed;
-      c.x += c.vx * dt; c.y += c.vy * dt;
+
+      const dx = desiredX - c.x;
+      const dy = desiredY - c.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const targetDirX = dx / dist;
+      const targetDirY = dy / dist;
+
+      // 方向向量指数平滑，保证 3D 浮空模型转弯自然不抽搐
+      const curDirX = Number.isFinite(c.dirX) ? c.dirX : targetDirX;
+      const curDirY = Number.isFinite(c.dirY) ? c.dirY : targetDirY;
+      const turnAlpha = 1 - Math.exp(-12 * dt);
+      let sdx = curDirX + (targetDirX - curDirX) * turnAlpha;
+      let sdy = curDirY + (targetDirY - curDirY) * turnAlpha;
+      const sLen = Math.hypot(sdx, sdy) || 1;
+      sdx /= sLen;
+      sdy /= sLen;
+
+      // 防卡死保险：非眩晕/非蓄力状态下连续 0.35s 位移 < 6px 则清缓存强制重算并切向脱困
+      if (!st.ambushPortal) {
+        if (c.lastCheckX === undefined) {
+          c.lastCheckX = c.x;
+          c.lastCheckY = c.y;
+          c.stuckTimer = 0;
+        }
+        c.stuckTimer = (c.stuckTimer || 0) + dt;
+        if (c.stuckTimer >= 0.35) {
+          const moved = Math.hypot(c.x - c.lastCheckX, c.y - c.lastCheckY);
+          c.lastCheckX = c.x;
+          c.lastCheckY = c.y;
+          c.stuckTimer = 0;
+          if (moved < 6) {
+            c.path = [];
+            c.pathIndex = 0;
+            c.pathRecalcTimer = 0;
+            let nearest = null;
+            let minDist = Infinity;
+            for (const obs of this.obstacles) {
+              const od = Math.hypot(c.x - obs.x, c.y - obs.y);
+              if (od < minDist) { minDist = od; nearest = obs; }
+            }
+            if (nearest && minDist > 0.001) {
+              const tx = -(c.y - nearest.y) / minDist;
+              const ty = (c.x - nearest.x) / minDist;
+              sdx = tx; sdy = ty;
+              c.x += tx * 8; c.y += ty * 8;
+            }
+          }
+        }
+      } else {
+        c.stuckTimer = 0;
+        c.lastCheckX = c.x;
+        c.lastCheckY = c.y;
+      }
+
+      c.dirX = sdx;
+      c.dirY = sdy;
+      c.vx = sdx * speed;
+      c.vy = sdy * speed;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
       this.resolveArenaAndObstacles(c);
     }
 
@@ -1222,7 +1802,8 @@
         st.debuffBag = pool;
       }
       st.nextInterferenceType = st.debuffBag.pop();
-      st.interferenceInterval = isFirst ? st.cfg.firstInterferenceDelay : st.cfg.interferenceInterval;
+      const baseInterval = isFirst ? st.cfg.firstInterferenceDelay : st.cfg.interferenceInterval;
+      st.interferenceInterval = st.lunarBlessing ? baseInterval * 0.84 : baseInterval;
       st.interferenceTimer = 0;
       st.interferenceWarned = false;
     }
@@ -1270,8 +1851,9 @@
       this.dom.debuffRemain.textContent = `${meta.duration.toFixed(1)}s`;
       this.dom.debuffBar.style.width = '100%';
       this.dom.debuffBar.style.background = meta.barGradient;
+      this.refreshHudRects();
 
-      if (!st.pickups.some((it) => it.kind === 'cleanse') && st.pickups.length < 4) this.spawnPickup('cleanse');
+      if (!st.pickups.some((it) => it.kind === 'cleanse')) this.spawnPickup('cleanse');
     }
 
     spawnCrystalTraps() {
@@ -1439,6 +2021,7 @@
       this.dom.warningToast.classList.add('hidden');
       this.dom.btnPause.classList.add('hidden');
       this.dom.screenGameOver.classList.remove('hidden');
+      this.clearHudProximity();
       this.syncMobileControlsVisibility();
       this.dom.goRank.textContent = `称号：${rank}`;
       if (this.dom.goQuote) this.dom.goQuote.textContent = this.pickLine(DIALOGUE_POOLS.gameOver);

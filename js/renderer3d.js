@@ -2008,6 +2008,11 @@
       };
     }
 
+    getActorScreenPos(worldX, worldY, heightOffset = 1.6) {
+      const p3 = worldTo3D(worldX, worldY);
+      return this.projectToScreen(p3.x, heightOffset, p3.z);
+    }
+
     syncPickups(pickups) {
       const aliveIds = new Set();
       for (const item of pickups) {
@@ -2027,38 +2032,83 @@
           groundShadow.position.y = 0.045;
           holder.add(groundShadow);
 
-          // 贴地浅色呼吸底圈，任何角度一眼看清掉落物位置
-          const ringColor = item.kind === 'cleanse' ? 0x7dd3fc : (item.kind === 'bench' ? 0xfbbf24 : 0xfde68a);
+          // 贴地浅色呼吸底圈，任何角度一眼看清掉落物位置（净化铃强化为最高醒目度）
+          const isCleanseItem = item.kind === 'cleanse';
+          const isBenchItem = item.kind === 'bench';
+          const ringColor = isCleanseItem ? 0x5eead4 : (isBenchItem ? 0xfbbf24 : 0xfde68a);
           const groundRingMat = new THREE.MeshBasicMaterial({
             color: ringColor,
             transparent: true,
-            opacity: item.kind === 'bench' ? 0.82 : 0.65,
+            opacity: isCleanseItem ? 0.90 : (isBenchItem ? 0.82 : 0.65),
             side: THREE.DoubleSide,
             depthWrite: false,
             blending: THREE.AdditiveBlending
           });
+          groundRingMat.userData.outlineParameters = { visible: false };
           const groundRing = new THREE.Mesh(
-            new THREE.RingGeometry(item.kind === 'bench' ? 0.72 : 0.62, item.kind === 'bench' ? 0.92 : 0.78, 28),
+            new THREE.RingGeometry(
+              isCleanseItem ? 0.90 : (isBenchItem ? 0.72 : 0.62),
+              isCleanseItem ? 1.18 : (isBenchItem ? 0.92 : 0.78),
+              isCleanseItem ? 32 : 28
+            ),
             groundRingMat
           );
           groundRing.rotation.x = -Math.PI * 0.5;
           groundRing.position.y = 0.055;
           holder.add(groundRing);
 
+          let beaconBeam = null;
+          let pulseWave = null;
           const visual = new THREE.Group();
-          if (item.kind === 'cleanse') {
+          if (isCleanseItem) {
+            // 净化铃专属：高耸半透明青白净化光柱 + 扩散声波地环 + 双重交叉光环
+            const beamMat = new THREE.MeshBasicMaterial({
+              color: 0x67e8f9,
+              transparent: true,
+              opacity: 0.26,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            });
+            beamMat.userData.outlineParameters = { visible: false };
+            beaconBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.48, 4.8, 16, 1, true), beamMat);
+            beaconBeam.position.y = 2.4;
+            holder.add(beaconBeam);
+
+            const waveMat = new THREE.MeshBasicMaterial({
+              color: 0xa5f3fc,
+              transparent: true,
+              opacity: 0.72,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending
+            });
+            waveMat.userData.outlineParameters = { visible: false };
+            pulseWave = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.66, 28), waveMat);
+            pulseWave.rotation.x = -Math.PI * 0.5;
+            pulseWave.position.y = 0.06;
+            holder.add(pulseWave);
+
             const bell = new THREE.Mesh(
-              new THREE.ConeGeometry(0.46, 0.72, 12),
-              new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.2 })
+              new THREE.ConeGeometry(0.54, 0.84, 14),
+              new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x22d3ee, emissiveIntensity: 1.35, metalness: 0.55, roughness: 0.16 })
             );
-            const ring = new THREE.Mesh(
-              new THREE.TorusGeometry(0.55, 0.06, 8, 24),
-              new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+            const clapper = new THREE.Mesh(
+              new THREE.SphereGeometry(0.16, 10, 8),
+              new THREE.MeshBasicMaterial({ color: 0xffffff })
             );
-            ring.rotation.x = Math.PI * 0.5;
-            ring.position.y = -0.35;
-            visual.add(bell, ring);
-          } else if (item.kind === 'bench') {
+            clapper.position.y = -0.38;
+            const ringMat1 = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.92 });
+            ringMat1.userData.outlineParameters = { visible: false };
+            const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.065, 8, 28), ringMat1);
+            ring1.rotation.x = Math.PI * 0.5;
+            ring1.position.y = -0.35;
+            const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+            ringMat2.userData.outlineParameters = { visible: false };
+            const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.038, 8, 28), ringMat2);
+            ring2.rotation.set(Math.PI * 0.25, 0.4, 0.25);
+            visual.add(bell, clapper, ring1, ring2);
+          } else if (isBenchItem) {
             // 迷你「发条浮环」奖励道具：绯红丝绒中心宝石 + 两侧香槟金半环弧 + 青蓝发光圈
             const cushion = new THREE.Mesh(
               new THREE.SphereGeometry(0.32, 16, 12),
@@ -2089,19 +2139,27 @@
             visual.add(rim);
           }
           holder.add(visual);
-          holder.userData = { visual, groundRing, groundRingMat };
+          holder.userData = { visual, groundRing, groundRingMat, beaconBeam, pulseWave, kind: item.kind };
           this.pickupGroup.add(holder);
           this.pickupMeshes.set(item._id, holder);
         }
         const p3 = worldTo3D(item.x, item.y);
         const pulse = Math.sin(this.time * 4.2 + item.phase);
         holder.position.set(p3.x, 0, p3.z);
-        const { visual, groundRing, groundRingMat } = holder.userData;
-        visual.position.y = 1.05 + Math.sin(this.time * 3.5 + item.phase) * 0.22;
-        visual.rotation.y = this.time * 2.1 + item.phase;
-        const ringScale = 1.0 + pulse * 0.12;
+        const { visual, groundRing, groundRingMat, beaconBeam, pulseWave, kind } = holder.userData;
+        visual.position.y = (kind === 'cleanse' ? 1.22 : 1.05) + Math.sin(this.time * 3.5 + item.phase) * 0.22;
+        visual.rotation.y = this.time * (kind === 'cleanse' ? 2.8 : 2.1) + item.phase;
+        const ringScale = 1.0 + pulse * (kind === 'cleanse' ? 0.18 : 0.12);
         groundRing.scale.set(ringScale, ringScale, 1);
-        groundRingMat.opacity = 0.5 + pulse * 0.22;
+        groundRingMat.opacity = (kind === 'cleanse' ? 0.72 : 0.5) + pulse * 0.22;
+        if (beaconBeam) {
+          beaconBeam.material.opacity = 0.20 + Math.sin(this.time * 5.0 + item.phase) * 0.08;
+        }
+        if (pulseWave) {
+          const w = (this.time * 1.4 + item.phase) % 1;
+          pulseWave.scale.setScalar(0.8 + w * 1.7);
+          pulseWave.material.opacity = (1 - w) * 0.72;
+        }
       }
 
       for (const [id, mesh] of this.pickupMeshes.entries()) {
@@ -2255,7 +2313,7 @@
       const ctx = this.overlayCtx;
       ctx.clearRect(0, 0, this.width, this.height);
 
-      // 屏幕外掉落物边缘方向导航指示（仅战斗中显示，按 gear -> cleanse -> bench 优先级绘制确保浮环置顶）
+      // 屏幕外掉落物边缘方向导航指示（仅战斗中显示，按 gear -> bench -> cleanse 优先级绘制，净化铃最高置顶）
       if (mode === 'playing' && state && state.player && Array.isArray(state.pickups) && state.pickups.length > 0) {
         const padX = this.isMobile ? 32 : 44;
         const padTop = this.isMobile ? 48 : 58;
@@ -2269,7 +2327,7 @@
           const maxY = this.height - padBottom;
           const inset = this.isMobile ? 15 : 18;
           const badgeFont = this.isMobile ? 10 : 11;
-          const priorityOrder = ['gear', 'cleanse', 'bench'];
+          const priorityOrder = ['gear', 'bench', 'cleanse'];
 
           for (const targetKind of priorityOrder) {
             for (const item of state.pickups) {
@@ -2306,17 +2364,33 @@
               const isCleanse = targetKind === 'cleanse';
               const phase = item.phase || 0;
 
-              const mainColor = isBench ? '#fef08a' : (isCleanse ? '#7dd3fc' : '#fde047');
-              const glowColor = isBench ? '#38bdf8' : (isCleanse ? '#38bdf8' : '#f59e0b');
-              const strokeColor = isBench
-                ? 'rgba(103, 232, 249, 0.94)'
-                : (isCleanse ? 'rgba(125, 211, 252, 0.82)' : 'rgba(253, 224, 71, 0.78)');
-              const icon = isBench ? '✦' : (isCleanse ? '🔔' : '⚙');
-              const pulse = isBench
-                ? Math.sin(this.time * 6.2)
-                : Math.sin(this.time * 3.4 + phase);
-              const scale = (this.isMobile ? 0.92 : 1.0) * (isBench ? 1.06 + pulse * 0.14 : 1.0 + pulse * 0.06);
-              const alpha = isBench ? 0.88 + pulse * 0.12 : 0.84 + pulse * 0.12;
+              const mainColor = isCleanse ? '#67e8f9' : (isBench ? '#fef08a' : '#fde047');
+              const glowColor = isCleanse ? '#22d3ee' : (isBench ? '#38bdf8' : '#f59e0b');
+              const strokeColor = isCleanse
+                ? 'rgba(94, 234, 212, 0.98)'
+                : (isBench ? 'rgba(103, 232, 249, 0.94)' : 'rgba(253, 224, 71, 0.78)');
+              const icon = isCleanse ? '🔔' : (isBench ? '✦' : '⚙');
+              const pulse = isCleanse
+                ? Math.sin(this.time * 7.2)
+                : (isBench ? Math.sin(this.time * 6.0) : Math.sin(this.time * 3.4 + phase));
+              const scale = (this.isMobile ? 0.92 : 1.0) * (
+                isCleanse ? 1.18 + pulse * 0.16 : (isBench ? 1.04 + pulse * 0.11 : 1.0 + pulse * 0.06)
+              );
+              const alpha = isCleanse ? 0.92 + pulse * 0.08 : (isBench ? 0.88 + pulse * 0.12 : 0.84 + pulse * 0.12);
+
+              // 净化铃专属：扩散声波提醒环
+              if (isCleanse) {
+                const wave = (this.time * 1.65) % 1;
+                ctx.save();
+                ctx.translate(ax, ay);
+                ctx.globalAlpha = (1 - wave) * 0.78;
+                ctx.strokeStyle = '#5eead4';
+                ctx.lineWidth = 2.0;
+                ctx.beginPath();
+                ctx.arc(0, 0, 7 + wave * 15, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+              }
 
               // 锐利双翼箭头（Chevron / 菱形尖标）
               ctx.save();
@@ -2325,7 +2399,7 @@
               ctx.rotate(angle);
               ctx.scale(scale, scale);
               ctx.shadowColor = glowColor;
-              ctx.shadowBlur = isBench ? 14 : 9;
+              ctx.shadowBlur = isCleanse ? 18 : (isBench ? 13 : 9);
               ctx.beginPath();
               ctx.moveTo(8, 0);
               ctx.lineTo(-7, 6.5);
@@ -2339,7 +2413,24 @@
               ctx.lineWidth = 1.6;
               ctx.lineJoin = 'round';
               ctx.stroke();
-              if (isBench) {
+              if (isCleanse) {
+                ctx.beginPath();
+                ctx.moveTo(5.2, 0);
+                ctx.lineTo(-2.6, 3.1);
+                ctx.lineTo(-0.4, 0);
+                ctx.lineTo(-2.6, -3.1);
+                ctx.closePath();
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(-4.8, 8.8);
+                ctx.lineTo(-9.2, 6.2);
+                ctx.moveTo(-4.8, -8.8);
+                ctx.lineTo(-9.2, -6.2);
+                ctx.strokeStyle = 'rgba(165, 243, 252, 0.9)';
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+              } else if (isBench) {
                 ctx.beginPath();
                 ctx.moveTo(4.5, 0);
                 ctx.lineTo(-2.5, 2.8);
@@ -2353,22 +2444,22 @@
 
               // 箭头内侧缩进距离徽章
               const distM = Math.max(1, Math.round(Math.hypot(item.x - state.player.x, item.y - state.player.y) / PX_PER_UNIT));
-              const label = `${icon}${distM}m`;
+              const label = isCleanse ? `🔔净化 ${distM}m` : `${icon}${distM}m`;
               ctx.save();
               ctx.globalAlpha = Math.max(0.55, Math.min(1, alpha));
               ctx.font = `700 ${badgeFont}px "PingFang SC", "Microsoft YaHei", sans-serif`;
               const textW = ctx.measureText(label).width;
-              const bw = Math.ceil(textW + (this.isMobile ? 9 : 11));
-              const bh = this.isMobile ? 16 : 18;
+              const bw = Math.ceil(textW + (isCleanse ? (this.isMobile ? 11 : 14) : (this.isMobile ? 9 : 11)));
+              const bh = isCleanse ? (this.isMobile ? 18 : 20) : (this.isMobile ? 16 : 18);
               const bxRaw = ax - Math.cos(angle) * (inset + bw * 0.25);
               const byRaw = ay - Math.sin(angle) * (inset + bh * 0.35);
               const bx = Math.max(6, Math.min(this.width - bw - 6, bxRaw - bw * 0.5));
               const by = Math.max(6, Math.min(this.height - bh - 6, byRaw - bh * 0.5));
-              ctx.fillStyle = 'rgba(10, 16, 36, 0.84)';
+              ctx.fillStyle = isCleanse ? 'rgba(8, 28, 44, 0.92)' : 'rgba(10, 16, 36, 0.84)';
               ctx.strokeStyle = strokeColor;
-              ctx.lineWidth = 1.1;
+              ctx.lineWidth = isCleanse ? 1.6 : 1.1;
               ctx.shadowColor = glowColor;
-              ctx.shadowBlur = isBench ? 10 : 6;
+              ctx.shadowBlur = isCleanse ? 13 : (isBench ? 9 : 6);
               ctx.beginPath();
               ctx.roundRect(bx, by, bw, bh, bh * 0.5);
               ctx.fill();

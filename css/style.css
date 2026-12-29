@@ -105,6 +105,7 @@ kbd {
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 28px rgba(0, 0, 0, 0.42);
   pointer-events: auto;
+  transition: opacity 0.18s ease;
 }
 .hud-left { border-color: rgba(125, 211, 252, 0.35); }
 .hud-right { border-color: rgba(240, 101, 149, 0.35); margin-top: 38px; }
@@ -116,7 +117,9 @@ kbd {
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(186, 230, 253, 0.18);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 22px rgba(0, 0, 0, 0.32);
+  transition: opacity 0.18s ease;
 }
+.hud-near { opacity: 0.22 !important; }
 
 .char-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .char-header.right-align { justify-content: flex-end; text-align: right; }
@@ -189,6 +192,7 @@ kbd {
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 10px 30px rgba(0, 0, 0, 0.56);
   pointer-events: none;
+  transition: opacity 0.18s ease;
 }
 .debuff-banner.theme-crystal { border-color: #fbbf24; }
 .debuff-banner.theme-bloom { border-color: #34d399; }
@@ -366,6 +370,86 @@ kbd {
 
 .controls-inline { font-size: 11px; color: var(--text-muted); }
 .controls-inline strong { color: var(--gold-bright); }
+
+/* 大厅挑战词条抽屉入口 & 毛玻璃配置弹窗 */
+.config-entry-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px; border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(186, 230, 253, 0.34);
+  color: #e2e8f0; font-size: 12.5px; font-weight: 700;
+  cursor: pointer; font-family: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+.config-entry-btn:hover { background: rgba(56, 189, 248, 0.18); border-color: rgba(186, 230, 253, 0.58); }
+.config-entry-btn:active { transform: scale(0.96); }
+.config-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #f43f5e, #d97706);
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.5);
+}
+
+.config-modal-card { max-width: 520px; text-align: left; padding: 20px 22px; }
+.config-modal-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  margin-bottom: 14px;
+}
+.config-modal-head .modal-heading { font-size: 20px; margin-bottom: 0; }
+.config-close-btn {
+  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(186, 230, 253, 0.28);
+  background: rgba(255, 255, 255, 0.06); color: #e2e8f0;
+  font-size: 13px; cursor: pointer; font-family: inherit;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.config-close-btn:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(186, 230, 253, 0.52); }
+
+.config-section { margin-bottom: 14px; }
+.config-sec-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px;
+}
+.config-sec-title { font-size: 12.5px; font-weight: 800; color: #dbeafe; letter-spacing: 0.03em; }
+.config-sec-hint { font-size: 10.5px; color: var(--text-muted); }
+
+.config-mech-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.config-mech-item {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px 11px; border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(186, 230, 253, 0.14);
+}
+.mech-label { font-size: 10.5px; color: var(--text-muted); }
+.config-mech-item strong { font-size: 12px; color: #f1f5f9; font-weight: 700; }
+
+.modifier-list { display: flex; flex-direction: column; gap: 8px; }
+.modifier-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 12px; border-radius: 13px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(186, 230, 253, 0.16);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+}
+.modifier-card:hover { background: rgba(255, 255, 255, 0.065); border-color: rgba(186, 230, 253, 0.34); }
+.modifier-card.is-active {
+  border-color: rgba(244, 114, 182, 0.56);
+  background: rgba(240, 101, 149, 0.09);
+}
+.modifier-card.is-inactive { opacity: 0.58; }
+.modifier-info { flex: 1; min-width: 0; }
+.modifier-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: #f8fafc; margin-bottom: 2px; }
+.modifier-desc { font-size: 11px; color: rgba(214, 224, 244, 0.8); line-height: 1.4; }
+.mod-pill {
+  padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 700;
+}
+.mod-crimson { color: #fecdd3; border: 1px solid rgba(251, 113, 133, 0.45); background: rgba(190, 24, 93, 0.22); }
+.mod-violet { color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.48); background: rgba(126, 34, 206, 0.22); }
+.config-footer { display: flex; justify-content: flex-end; margin-top: 4px; }
 
 .primary-btn, .secondary-btn, .ghost-btn {
   padding: 9px 24px; border-radius: 999px; font-size: 13.5px; font-weight: 800; cursor: pointer; font-family: inherit;
@@ -780,6 +864,19 @@ body.is-touch-device .btn-stack .touch-only-btn { justify-content: center; }
   .toggle-track { width: 30px; height: 16px; }
   .toggle-thumb { width: 10px; height: 10px; }
   .hardcore-toggle input:checked + .toggle-track .toggle-thumb { transform: translateX(14px); }
+  .config-entry-btn { padding: 5px 11px; font-size: 11.5px; gap: 5px; }
+  .config-modal-card { max-width: 480px; padding: 12px 14px; }
+  .config-modal-head { margin-bottom: 8px; }
+  .config-modal-head .modal-heading { font-size: 16px; }
+  .config-section { margin-bottom: 8px; }
+  .config-sec-header { margin-bottom: 5px; }
+  .config-mech-grid { gap: 5px; }
+  .config-mech-item { padding: 5px 8px; border-radius: 9px; }
+  .config-mech-item strong { font-size: 11px; }
+  .modifier-list { gap: 6px; }
+  .modifier-card { padding: 7px 10px; border-radius: 10px; }
+  .modifier-title { font-size: 12px; }
+  .modifier-desc { font-size: 10px; }
   .primary-btn { padding: 5px 15px; font-size: 12px; }
   .secondary-btn, .ghost-btn { padding: 5px 13px; font-size: 12px; }
 

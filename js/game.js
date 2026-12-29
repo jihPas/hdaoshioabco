@@ -83,6 +83,10 @@
     sandroneBench: [
       '不是「飞天小板凳」！是茶会用战术突击悬浮机关……别用那种眼神盯着看！'
     ],
+    sandroneSpiritBump: [
+      '别往我裙摆上粘啊，你们这群小发光球！',
+      '走开走开！连月灵都帮着她拦我是吧？！'
+    ],
     columbinaPortal: [
       '这边比较近。走这里的话，应该不会让你等太久。',
       '你跑得很快呢……但我记得，你平时明明不太喜欢运动的。',
@@ -107,6 +111,13 @@
   const CRYSTAL_TRAP_DURATION = 10.0;
   const CRYSTAL_SLOW_DURATION = 3.0;
   const CRYSTAL_SLOW_MULT = 0.70;
+
+  // 按难度分级的哥伦比娅召唤月灵规则（三月重临下努昂诺塔同时最多 1 只）
+  const SPIRIT_SUMMON_RULES = {
+    easy: { maxCount: 0, firstDelay: 9999, interval: 9999, allowLuonnotar: false },
+    normal: { maxCount: 2, firstDelay: 10.0, interval: 16.0, allowLuonnotar: false },
+    lunartriad: { maxCount: 3, firstDelay: 7.0, interval: 11.0, allowLuonnotar: true }
+  };
 
   const DIFFICULTIES = {
     easy: {
@@ -171,6 +182,7 @@
       this.hudRects = [];
       this.hudProxTimer = 0;
       this.astarGen = 1;
+      this.nextSpiritId = 1;
       this.records = this.loadRecords();
 
       this.keys = new Set();
@@ -954,7 +966,7 @@
           facingX: 1, facingY: 0,
           hp: 3, maxHp: 3, invulnTimer: 0, dashCooldown: 0, dashMaxCooldown: 2.2,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
-          speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false,
+          speedBoostTimer: 0, crystalSlowTimer: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, gearCharges: 0, inPolarDomain: false,
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
@@ -962,6 +974,7 @@
         },
         polarDomain: null,
         crystalTraps: [],
+        moonSpirits: [],
         beams: [],
         portalPair: null,
         ambushPortal: null,
@@ -983,6 +996,7 @@
       this.mode = 'playing';
       const maxHp = this.hardcore ? 1 : charCfg.maxHp;
       const activeBlessing = Boolean(this.lunarBlessing && diffId === 'lunartriad');
+      const spiritRule = SPIRIT_SUMMON_RULES[diffId] || SPIRIT_SUMMON_RULES.easy;
       this.buildPathGrid(21);
 
       this.state = {
@@ -1002,7 +1016,7 @@
           facingX: 1, facingY: 0,
           hp: maxHp, maxHp, invulnTimer: 0.8, dashCooldown: 0, dashMaxCooldown: charCfg.dashCooldown,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
-          speedBoostTimer: 0, crystalSlowTimer: 0, gearCharges: 0, inPolarDomain: false,
+          speedBoostTimer: 0, crystalSlowTimer: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, gearCharges: 0, inPolarDomain: false,
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
@@ -1012,6 +1026,10 @@
         },
         polarDomain: null,
         crystalTraps: [],
+        moonSpirits: [],
+        spiritSummonTimer: spiritRule.firstDelay,
+        spiritSummonCount: 0,
+        spiritRemarkCooldown: 0,
         beams: [],
         portalPair: null,
         pairPortalTimer: 1.4,
@@ -1124,6 +1142,7 @@
       this.updatePlayer(dt);
       if (st.cfg.enablePortals) this.updatePortals(dt);
       this.updateColumbina(dt);
+      this.updateMoonSpirits(dt);
       this.updatePickups(dt);
       this.checkPursuitCollision();
       this.updateEffects(dt);
@@ -1148,6 +1167,16 @@
       this.sound.playSFX('domain_cast');
       this.spawnBurst(p.x, p.y, '#7dd3fc', 26, 220);
       st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: radiusPx + 40, speed: 680, color: '#38bdf8' });
+      // 极星辉域展开时将范围内月灵震飞并强制进入放弃摇摆姿态
+      if (st.moonSpirits) {
+        for (const sp of st.moonSpirits) {
+          if (sp.state === 'patrol' || sp.state === 'chase') {
+            if (Math.hypot(sp.x - p.x, sp.y - p.y) <= radiusPx) {
+              this.knockSpiritIntoWobble(sp, p.x, p.y);
+            }
+          }
+        }
+      }
       st.floatingTexts.push({ x: p.x, y: p.y - 30, text: `✦ ${charCfg.domainRadiusMeters}m ${charCfg.skillName}展开!`, color: '#bae6fd', size: 15, life: 1.35, maxLife: 1.35 });
       this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneDomain), 2.5);
     }
@@ -1253,6 +1282,10 @@
       }
       if (p.speedBoostTimer > 0) p.speedBoostTimer = Math.max(0, p.speedBoostTimer - dt);
       if (p.crystalSlowTimer > 0) p.crystalSlowTimer = Math.max(0, p.crystalSlowTimer - dt);
+      if (p.spiritSlowTimer > 0) {
+        p.spiritSlowTimer = Math.max(0, p.spiritSlowTimer - dt);
+        if (p.spiritSlowTimer <= 0) p.spiritSlowFactor = 1.0;
+      }
       if (p.benchTimer > 0) p.benchTimer = Math.max(0, p.benchTimer - dt);
 
       let ix = 0, iy = 0;
@@ -1280,8 +1313,20 @@
       const riding = p.benchTimer > 0;
       const charSpeedMult = (st.character || this.getActiveCharacter()).speedMult;
       let speed = st.cfg.playerSpeed * charSpeedMult;
-      if (st.activeDebuff && st.activeDebuff.type === 'electro') speed *= (riding ? 0.89 : 0.78);
-      if (p.crystalSlowTimer > 0) speed *= (riding ? 0.85 : CRYSTAL_SLOW_MULT);
+      // 独立减速不互相覆盖：在月感电 / 月结晶 / 月灵贴贴减速中取最大减速幅度
+      let slowMult = 1.0;
+      if (st.activeDebuff && st.activeDebuff.type === 'electro') {
+        slowMult = Math.min(slowMult, riding ? 0.89 : 0.78);
+      }
+      if (p.crystalSlowTimer > 0) {
+        slowMult = Math.min(slowMult, riding ? 0.85 : CRYSTAL_SLOW_MULT);
+      }
+      if (p.spiritSlowTimer > 0) {
+        const rawFactor = p.spiritSlowFactor || 0.78;
+        const effFactor = riding ? (1.0 - (1.0 - rawFactor) * 0.5) : rawFactor;
+        slowMult = Math.min(slowMult, effFactor);
+      }
+      speed *= slowMult;
       if (p.speedBoostTimer > 0) speed *= 1.18;
       if (riding) speed *= BENCH_SPEED_MULT;
 
@@ -1900,6 +1945,266 @@
       }
     }
 
+    spawnMoonSpirit(kind) {
+      const st = this.state;
+      const c = st.columbina;
+      const isLuonnotar = kind === 'luonnotar';
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 2.2 * PIXELS_PER_METER;
+      const spawnPos = this.nudgeOutOfObstacles(c.x + Math.cos(ang) * dist, c.y + Math.sin(ang) * dist, 34);
+      const anchorOffset = (1.0 + Math.random() * 1.2) * PIXELS_PER_METER;
+      const anchorPos = this.nudgeOutOfObstacles(
+        spawnPos.x + Math.cos(ang) * anchorOffset,
+        spawnPos.y + Math.sin(ang) * anchorOffset,
+        56
+      );
+      const sp = {
+        _id: this.nextSpiritId++,
+        kind: isLuonnotar ? 'luonnotar' : 'kuuhenki',
+        x: spawnPos.x,
+        y: spawnPos.y,
+        vx: 0,
+        vy: 0,
+        radius: isLuonnotar ? 20 : 16,
+        detectRadius: (isLuonnotar ? 3.6 : 3.0) * PIXELS_PER_METER,
+        moveSpeed: isLuonnotar ? 202 : 182,
+        slowFactor: isLuonnotar ? 0.70 : 0.78,
+        slowDuration: isLuonnotar ? 3.0 : 2.5,
+        anchorX: anchorPos.x,
+        anchorY: anchorPos.y,
+        patrolRadius: (1.6 + Math.random() * 0.8) * PIXELS_PER_METER,
+        patrolAngle: Math.random() * Math.PI * 2,
+        patrolSpeed: 0.68 + Math.random() * 0.34,
+        state: 'patrol',
+        idleTimer: 0,
+        chaseTimer: 0,
+        chaseLimit: 6.0,
+        stateTimer: 0,
+        vanishProgress: 0,
+        bubbleTimer: 0,
+        bounceVx: 0,
+        bounceVy: 0,
+        phase: Math.random() * Math.PI * 2
+      };
+      st.moonSpirits.push(sp);
+      // 仅用冰蓝扩散波纹与星尘表达召唤，月灵自身绝不说话
+      st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 10, maxR: sp.detectRadius * 0.9, speed: 185, color: '#7dd3fc' });
+      this.spawnBurst(sp.x, sp.y, '#bae6fd', 10, 95);
+    }
+
+    knockSpiritIntoWobble(sp, fromX, fromY) {
+      if (!sp || sp.state === 'wobble' || sp.state === 'vanish') return;
+      const dx = sp.x - fromX;
+      const dy = sp.y - fromY;
+      const len = Math.hypot(dx, dy) || 1;
+      sp.state = 'wobble';
+      sp.stateTimer = 2.6;
+      sp.bubbleTimer = 0.08;
+      sp.vx = 0;
+      sp.vy = 0;
+      sp.bounceVx = (dx / len) * 260;
+      sp.bounceVy = (dy / len) * 260;
+      this.state.interferenceWaves.push({ x: sp.x, y: sp.y, r: 10, maxR: 78, speed: 240, color: '#e0f2fe' });
+      this.spawnBurst(sp.x, sp.y, '#e0f2fe', 8, 90);
+    }
+
+    enterSpiritVanish(sp) {
+      if (!sp || sp.state === 'vanish') return;
+      sp.state = 'vanish';
+      sp.vanishProgress = 0;
+      sp.stateTimer = 0.6;
+      sp.vx = 0;
+      sp.vy = 0;
+      sp.bounceVx = 0;
+      sp.bounceVy = 0;
+      this.spawnBurst(sp.x, sp.y, '#e0f2fe', 9, 68);
+    }
+
+    updateMoonSpirits(dt) {
+      const st = this.state;
+      const p = st.player;
+      const c = st.columbina;
+      if (!st.moonSpirits) st.moonSpirits = [];
+      if (st.spiritRemarkCooldown > 0) st.spiritRemarkCooldown = Math.max(0, st.spiritRemarkCooldown - dt);
+
+      // 按难度分级召唤（简单 0、普通上限 2 普通月灵、三月重临上限 3 且最多 1 只努昂诺塔）
+      const rule = SPIRIT_SUMMON_RULES[st.difficulty] || SPIRIT_SUMMON_RULES.easy;
+      if (rule.maxCount > 0) {
+        if (c.stunTimer <= 0) {
+          st.spiritSummonTimer = (st.spiritSummonTimer ?? rule.firstDelay) - dt;
+        }
+        const activeCount = st.moonSpirits.filter((s) => s.state !== 'vanish').length;
+        if (st.spiritSummonTimer <= 0) {
+          if (activeCount < rule.maxCount) {
+            st.spiritSummonCount = (st.spiritSummonCount || 0) + 1;
+            const hasLuonnotar = st.moonSpirits.some((s) => s.kind === 'luonnotar');
+            const pickLuonnotar = rule.allowLuonnotar && !hasLuonnotar && (st.spiritSummonCount % 3 === 0 || Math.random() < 0.35);
+            this.spawnMoonSpirit(pickLuonnotar ? 'luonnotar' : 'kuuhenki');
+            st.spiritSummonTimer = rule.interval;
+          } else {
+            st.spiritSummonTimer = 2.0;
+          }
+        }
+      }
+
+      for (let i = st.moonSpirits.length - 1; i >= 0; i--) {
+        const sp = st.moonSpirits[i];
+
+        // 极星辉域覆盖时将巡游/追击中的月灵震飞切入放弃摇摆状态
+        if (st.polarDomain && (sp.state === 'patrol' || sp.state === 'chase')) {
+          if (Math.hypot(sp.x - st.polarDomain.x, sp.y - st.polarDomain.y) <= st.polarDomain.radius) {
+            this.knockSpiritIntoWobble(sp, st.polarDomain.x, st.polarDomain.y);
+          }
+        }
+
+        if (sp.state === 'patrol') {
+          sp.patrolAngle += dt * sp.patrolSpeed;
+          const targetX = sp.anchorX + Math.cos(sp.patrolAngle) * sp.patrolRadius;
+          const targetY = sp.anchorY + Math.sin(sp.patrolAngle) * sp.patrolRadius;
+          const dx = targetX - sp.x;
+          const dy = targetY - sp.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const moveSpd = Math.min(82, d * 2.4);
+          sp.vx = (dx / d) * moveSpd;
+          sp.vy = (dy / d) * moveSpd;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          this.resolveArenaAndObstacles(sp);
+
+          sp.idleTimer += dt;
+          const pDist = Math.hypot(p.x - sp.x, p.y - sp.y);
+          if (pDist <= sp.detectRadius) {
+            sp.state = 'chase';
+            sp.idleTimer = 0;
+            sp.chaseTimer = 0;
+            sp.chaseLimit = 5.0 + Math.random() * 3.0;
+            st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 8, maxR: sp.detectRadius * 0.72, speed: 210, color: '#f9a8d4' });
+          } else if (sp.idleTimer >= 15.0) {
+            this.enterSpiritVanish(sp);
+          }
+        } else if (sp.state === 'chase') {
+          sp.chaseTimer += dt;
+          const dx = p.x - sp.x;
+          const dy = p.y - sp.y;
+          const pDist = Math.hypot(dx, dy) || 1;
+          let dirX = dx / pDist;
+          let dirY = dy / pDist;
+          // 轻量绕柱切向避障
+          for (const obs of this.obstacles) {
+            const ox = obs.x - sp.x;
+            const oy = obs.y - sp.y;
+            const oDist = Math.hypot(ox, oy);
+            const avoid = obs.r + sp.radius + 26;
+            if (oDist < avoid && oDist > 0.01) {
+              const dot = (ox / oDist) * dirX + (oy / oDist) * dirY;
+              if (dot > 0.15) {
+                const t1x = -oy / oDist, t1y = ox / oDist;
+                const t2x = oy / oDist, t2y = -ox / oDist;
+                const pick = (t1x * dirX + t1y * dirY) >= (t2x * dirX + t2y * dirY);
+                const w = ((avoid - oDist) / avoid) * 1.4;
+                dirX += (pick ? t1x : t2x) * w;
+                dirY += (pick ? t1y : t2y) * w;
+              }
+            }
+          }
+          const norm = Math.hypot(dirX, dirY) || 1;
+          const turnAlpha = 1 - Math.exp(-8.5 * dt);
+          const curLen = Math.hypot(sp.vx, sp.vy);
+          const curX = curLen > 1 ? sp.vx / curLen : dirX / norm;
+          const curY = curLen > 1 ? sp.vy / curLen : dirY / norm;
+          let sdx = curX + (dirX / norm - curX) * turnAlpha;
+          let sdy = curY + (dirY / norm - curY) * turnAlpha;
+          const sLen = Math.hypot(sdx, sdy) || 1;
+          sdx /= sLen; sdy /= sLen;
+          sp.vx = sdx * sp.moveSpeed;
+          sp.vy = sdy * sp.moveSpeed;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          this.resolveArenaAndObstacles(sp);
+
+          // 接触判定（只减速不扣血；冲刺无敌帧直接穿过；悬浮机关直接震飞）
+          const hitDist = p.radius + sp.radius + 2;
+          if (pDist <= hitDist && !p.dashActive) {
+            if (p.benchTimer > 0) {
+              this.knockSpiritIntoWobble(sp, p.x, p.y);
+            } else {
+              // 独立减速不覆盖其他减益，刷新计时并取最大减速比
+              p.spiritSlowTimer = Math.max(p.spiritSlowTimer || 0, sp.slowDuration);
+              p.spiritSlowFactor = Math.min(p.spiritSlowFactor || 1.0, sp.slowFactor);
+              this.sound.playSFX('trap_slow');
+              const awayX = (sp.x - p.x) / pDist;
+              const awayY = (sp.y - p.y) / pDist;
+              sp.state = 'bounce';
+              sp.stateTimer = 1.2;
+              // 轻快弹开约 2.5m (75px)
+              sp.bounceVx = awayX * 290;
+              sp.bounceVy = awayY * 290;
+              sp.vx = sp.bounceVx;
+              sp.vy = sp.bounceVy;
+              st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 8, maxR: 76, speed: 240, color: '#7dd3fc' });
+              this.spawnBurst(sp.x, sp.y, '#bae6fd', 10, 95);
+              if (st.spiritRemarkCooldown <= 0) {
+                st.spiritRemarkCooldown = 10.0;
+                this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneSpiritBump), 2.4);
+              }
+            }
+          } else if (sp.chaseTimer >= sp.chaseLimit) {
+            sp.state = 'wobble';
+            sp.stateTimer = 2.6;
+            sp.bubbleTimer = 0.1;
+            sp.vx = 0;
+            sp.vy = 0;
+            sp.bounceVx = 0;
+            sp.bounceVy = 0;
+          }
+        } else if (sp.state === 'wobble') {
+          sp.stateTimer -= dt;
+          if (Math.hypot(sp.bounceVx || 0, sp.bounceVy || 0) > 4) {
+            sp.x += sp.bounceVx * dt;
+            sp.y += sp.bounceVy * dt;
+            const decay = Math.exp(-5.0 * dt);
+            sp.bounceVx *= decay;
+            sp.bounceVy *= decay;
+            this.resolveArenaAndObstacles(sp);
+          }
+          sp.bubbleTimer = (sp.bubbleTimer || 0) - dt;
+          if (sp.bubbleTimer <= 0) {
+            sp.bubbleTimer = 0.22;
+            st.particles.push({
+              x: sp.x + (Math.random() - 0.5) * 26,
+              y: sp.y + (Math.random() - 0.5) * 18,
+              vx: (Math.random() - 0.5) * 18,
+              vy: -32 - Math.random() * 24,
+              size: 2.2 + Math.random() * 1.8,
+              color: '#f0f9ff',
+              life: 0.65,
+              maxLife: 0.65
+            });
+          }
+          if (sp.stateTimer <= 0) {
+            this.enterSpiritVanish(sp);
+          }
+        } else if (sp.state === 'bounce') {
+          sp.stateTimer -= dt;
+          sp.x += (sp.bounceVx || 0) * dt;
+          sp.y += (sp.bounceVy || 0) * dt;
+          const decay = Math.exp(-3.9 * dt);
+          sp.bounceVx = (sp.bounceVx || 0) * decay;
+          sp.bounceVy = (sp.bounceVy || 0) * decay;
+          this.resolveArenaAndObstacles(sp);
+          if (sp.stateTimer <= 0) {
+            this.enterSpiritVanish(sp);
+          }
+        } else if (sp.state === 'vanish') {
+          sp.stateTimer -= dt;
+          sp.vanishProgress = Math.max(0, Math.min(1, 1 - sp.stateTimer / 0.6));
+          if (sp.stateTimer <= 0) {
+            st.moonSpirits.splice(i, 1);
+          }
+        }
+      }
+    }
+
     updatePickups(dt) {
       const st = this.state, p = st.player;
       st.pickupSpawnTimer -= dt;
@@ -1942,7 +2247,7 @@
           if (item.kind === 'cleanse') {
             this.sound.playSFX('cleanse'); st.score += 200;
             this.spawnBurst(item.x, item.y, '#7be0ff', 18, 150);
-            st.activeDebuff = null; p.crystalSlowTimer = 0; st.crystalTraps = [];
+            st.activeDebuff = null; p.crystalSlowTimer = 0; p.spiritSlowTimer = 0; p.spiritSlowFactor = 1.0; st.crystalTraps = [];
             this.dom.debuffBanner.classList.add('hidden');
             st.floatingTexts.push({ x: p.x, y: p.y - 30, text: '🔔 净化完成! +200', color: '#7be0ff', size: 14, life: 1.1, maxLife: 1.1 });
           } else if (item.kind === 'bench') {

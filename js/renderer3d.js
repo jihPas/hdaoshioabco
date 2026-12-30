@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.2》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.0.3》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -41,6 +41,16 @@
       emissiveIntensity: 0.24
     }
   };
+
+  // 仅为本帧生成显示坐标，碰撞和下一步模拟始终读取逻辑坐标。
+  function interpolateActor(actor, alpha) {
+    if (actor.prevX == null || actor.prevY == null) return actor;
+    return {
+      ...actor,
+      x: actor.prevX + (actor.x - actor.prevX) * alpha,
+      y: actor.prevY + (actor.y - actor.prevY) * alpha
+    };
+  }
 
   function worldTo3D(wx, wy) {
     return {
@@ -741,6 +751,8 @@
       this.updateFlowerBudget();
       const cap=[1,1.5,2,2.5][level];
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,cap));
+      this.renderer.setSize(this.width, this.height, false);
+      this.effect?.setSize(this.width, this.height, false);
       const shadow=this.dirLight.shadow, size=[512,1024,2048,2048][level];
       if (shadow.mapSize.x !== size) {
         if (shadow.map) shadow.map.dispose();
@@ -3259,7 +3271,7 @@
             ctx.stroke();
             ctx.restore();
           }
-        } else if(sp.state==='wobble' && sp.stateTimer>1.4) {
+        } else if(sp.state==='wobble' && !sp.silentWobble && sp.stateTimer>1.4) {
           label(pt,sp.repelled ? '避让' : '追逐结束','#d9f9ff');
         } else if(sp.state==='vanish') {
           const t=sp.vanishProgress;
@@ -3538,7 +3550,16 @@
       }
     }
 
-    render(state, mode = 'playing', rawDt = 0.016) {
+    render(state, mode = 'playing', rawDt = 0.016, alpha = 1) {
+      if (mode === 'playing' && alpha < 1) {
+        // 模型、镜头、尾流和头顶提示共用同一帧的位置。
+        state = {
+          ...state,
+          player: interpolateActor(state.player, alpha),
+          columbina: interpolateActor(state.columbina, alpha),
+          moonSpirits: (state.moonSpirits || []).map(sp => interpolateActor(sp, alpha))
+        };
+      }
       const dt = Math.min(0.05, Math.max(0.0005, rawDt || 0.016));
       this.time += dt;
       this.zoom += (this.targetZoom - this.zoom) * (1 - Math.exp(-10 * dt));

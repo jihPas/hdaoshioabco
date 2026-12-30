@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.2》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.0.3》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
@@ -166,6 +166,17 @@
       waveColor: '#34d399', sfx: 'bloom', duration: 8.0
     }
   };
+
+  function savePosition(actor) {
+    actor.prevX = actor.x;
+    actor.prevY = actor.y;
+  }
+
+  function savePositions(state) {
+    savePosition(state.player);
+    savePosition(state.columbina);
+    for (const sp of state.moonSpirits) savePosition(sp);
+  }
 
   class EscapeGame3D {
     constructor() {
@@ -863,7 +874,7 @@
       const fps=this.qualityFrames*1000/elapsed;
       const current=this.renderer.quality;
       const max=this.renderer.isMobile?1:2;
-      const next=fps<33 ? Math.max(0,current-1) : fps>55 ? Math.min(max,current+1) : current;
+      const next=fps<33 ? Math.max(this.renderer.isMobile ? 0 : 1, current-1) : fps>55 ? Math.min(max,current+1) : current;
       if (next!==current) this.renderer.setQuality(next);
       this.qualityStart=now+(current===next ? 0 : 12000);
       this.qualityFrames=0;
@@ -1092,6 +1103,7 @@
         dialogBubbles: [],
         pointerGuide: { active: false, x: 0, y: 0 }
       };
+      savePositions(this.state);
     }
 
     startGame(diffId) {
@@ -1221,6 +1233,7 @@
     }
 
     resetClock() {
+      if (this.state) savePositions(this.state);
       this.lastFrameTime = performance.now();
       this.accumulator = 0;
       this.qualityStart=this.lastFrameTime+4500;
@@ -1250,10 +1263,10 @@
       if (fps && elapsed + this.frameBudget < 1000/fps) return;
       this.frameBudget = fps ? Math.min(16, elapsed + this.frameBudget - 1000/fps) : 0;
       this.lastFrameTime = now;
+      const step = 1/60;
       const dt = Math.min(0.1, elapsed / 1000);
       if (this.mode === 'playing') {
         this.sampleQuality(now);
-        const step = 1/60;
         this.accumulator = Math.min(6*step, this.accumulator + dt);
         while (this.accumulator + 1e-10 >= step && this.mode === 'playing') {
           this.accumulator -= step;
@@ -1272,9 +1285,10 @@
           sp.y = ny;
         }
       }
+      const renderAlpha = this.mode === 'playing' ? Math.max(0, Math.min(1, this.accumulator / step)) : 1;
       const info = this.renderer.renderer?.info;
       if (!info || !this.stats || this.stats.hidden) {
-        this.renderer.render(this.state, this.mode, dt);
+        this.renderer.render(this.state, this.mode, dt, renderAlpha);
         return;
       }
       // Count the scene and outline passes together.
@@ -1282,7 +1296,7 @@
       info.autoReset = false;
       info.reset();
       try {
-        this.renderer.render(this.state, this.mode, dt);
+        this.renderer.render(this.state, this.mode, dt, renderAlpha);
       } finally {
         info.autoReset = autoReset;
       }
@@ -1301,6 +1315,7 @@
 
     updatePlaying(dt) {
       const st = this.state;
+      savePositions(st);
       st.timeElapsed += dt;
       st.scoreAccumulator += dt * (st.difficulty === 'lunartriad' ? 28 : st.difficulty === 'normal' ? 18 : 12);
       if (st.scoreAccumulator >= 1) {
@@ -1345,16 +1360,6 @@
       this.sound.playSFX('domain_cast');
       this.spawnBurst(p.x, p.y, '#7dd3fc', 26, 220);
       st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: radiusPx + 40, speed: 680, color: '#38bdf8' });
-      // 极星辉域展开时将范围内月灵引导至避让状态
-      if (st.moonSpirits) {
-        for (const sp of st.moonSpirits) {
-          if (sp.state === 'patrol' || sp.state === 'chase') {
-            if (Math.hypot(sp.x - p.x, sp.y - p.y) <= radiusPx) {
-              this.knockSpiritIntoWobble(sp, p.x, p.y);
-            }
-          }
-        }
-      }
       st.floatingTexts.push({ x: p.x, y: p.y - 30, text: `✦ ${charCfg.domainRadiusMeters}m ${charCfg.skillName}展开!`, color: '#bae6fd', size: 15, life: 1.35, maxLife: 1.35 });
       this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneDomain), 2.5);
     }
@@ -1394,6 +1399,17 @@
         p.invulnTimer = Math.max(p.invulnTimer, 0.22);
         st.beams.push({ fromX: p.x, fromY: p.y, toX: c.x, toY: c.y, life: 0.42, maxLife: 0.42 });
         c.stunTimer = stunSec;
+        // 解算射击命中时，所有仍在行动的月灵原地摇摆，无避让提示。
+        for (const sp of st.moonSpirits) {
+          if (sp.state !== 'patrol' && sp.state !== 'chase') continue;
+          sp.state = 'wobble';
+          sp.repelled = false;
+          sp.silentWobble = true;
+          sp.stateTimer = 2.2;
+          sp.bubbleTimer = 0.08;
+          sp.vx = sp.vy = sp.bounceVx = sp.bounceVy = 0;
+          savePosition(sp);
+        }
         c.vx = 0; c.vy = 0;
         c.channeling = false;
         st.ambushPortal = null;
@@ -1464,7 +1480,7 @@
         p.spiritSlowTimer = Math.max(0, p.spiritSlowTimer - dt);
         if (p.spiritSlowTimer <= 0) p.spiritSlowFactor = 1.0;
       }
-      if (p.spiritImmuneTimer > 0) p.spiritImmuneTimer = Math.max(0, p.spiritImmuneTimer - dt);
+      if (p.spiritImmuneTimer > 0) p.spiritImmuneTimer = p.spiritImmuneTimer <= dt + 1e-9 ? 0 : p.spiritImmuneTimer - dt;
       if (p.benchTimer > 0) p.benchTimer = Math.max(0, p.benchTimer - dt);
 
       let ix = 0, iy = 0;
@@ -1586,6 +1602,7 @@
         if (st.ambushPortal.elapsed >= st.ambushPortal.telegraphDuration) {
           this.spawnBurst(c.x, c.y, '#f472b6', 16, 150);
           c.x = st.ambushPortal.toX; c.y = st.ambushPortal.toY;
+          savePosition(c);
           c.path = []; c.pathIndex = 0; c.pathRecalcTimer = 0;
           c.channeling = false; st.ambushPortal = null;
           st.screenShake = Math.max(st.screenShake, 0.35);
@@ -1908,7 +1925,9 @@
           const exit = pair.lockTarget === 'a' ? pair.b : pair.a;
           if (Math.hypot(c.x - entry.x, c.y - entry.y) <= pair.radius + 8) {
             this.spawnBurst(c.x, c.y, '#c084fc', 16, 140);
-            c.x = exit.x; c.y = exit.y; pair.cooldown = 4.2; pair.lockTarget = null;
+            c.x = exit.x; c.y = exit.y;
+            savePosition(c);
+            pair.cooldown = 4.2; pair.lockTarget = null;
             c.path = []; c.pathIndex = 0; c.pathRecalcTimer = 0;
             st.screenShake = Math.max(st.screenShake, 0.3);
             this.sound.playSFX('teleport');
@@ -2215,6 +2234,7 @@
         bounceVy: 0,
         phase: Math.random() * Math.PI * 2
       };
+      savePosition(sp);
       st.moonSpirits.push(sp);
       // 仅用地面领地扩散波纹与星尘表达召唤，月灵自身绝不说话
       st.interferenceWaves.push({ x: anchorPos.x, y: anchorPos.y, r: 10, maxR: detectRadius, speed: 195, color: isLuonnotar ? '#fef08a' : '#7dd3fc' });
@@ -2298,13 +2318,6 @@
         if (!Number.isFinite(sp.patrolSpeed)) sp.patrolSpeed = isLuon ? 1.65 : 1.90;
         if (!Number.isFinite(sp.patrolRadius)) sp.patrolRadius = (sp.detectRadius || (isLuon ? 108 : 90)) * 0.66;
 
-        // 极星辉域覆盖时将巡游/追击中的月灵引导至避让状态
-        if (st.polarDomain && (sp.state === 'patrol' || sp.state === 'chase')) {
-          if (Math.hypot(sp.x - st.polarDomain.x, sp.y - st.polarDomain.y) <= st.polarDomain.radius) {
-            this.knockSpiritIntoWobble(sp, st.polarDomain.x, st.polarDomain.y);
-          }
-        }
-
         if (sp.state === 'patrol') {
           if (sp.spawnGrace > 0) sp.spawnGrace = Math.max(0, sp.spawnGrace - dt);
           const dir = sp.orbitDir || 1;
@@ -2327,8 +2340,8 @@
             sp.state = 'chase';
             sp.chaseTimer = 0;
             sp.chaseLimit = SPIRIT_CHASE_SECONDS;
-            // 碰圈后给予桑多涅 1.0 秒月灵减速免疫，但月灵照常持续追击
-            p.spiritImmuneTimer = Math.max(p.spiritImmuneTimer || 0, 1.0);
+            // 碰圈后给予桑多涅 0.3 秒月灵减速免疫，但月灵照常持续追击
+            p.spiritImmuneTimer = Math.max(p.spiritImmuneTimer || 0, 0.3);
             st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 8, maxR: sp.detectRadius * 0.75, speed: 210, color: '#f9a8d4' });
           } else if (sp.idleTimer >= 15.0) {
             this.enterSpiritVanish(sp);
@@ -2374,7 +2387,7 @@
           this.resolveArenaAndObstacles(sp);
 
           let rawDist = Math.hypot(sp.x - p.x, sp.y - p.y);
-          // 1 秒免疫期内防止月灵完全钻进桑多涅躯干中心导致距离归零
+          // 免疫期内防止月灵完全钻进桑多涅躯干中心导致距离归零
           if ((p.spiritImmuneTimer || 0) > 0) {
             const minSep = p.radius + sp.radius * 0.55;
             if (rawDist < minSep) {
@@ -2388,7 +2401,7 @@
             }
           }
 
-          // 接触判定（只减速不扣血；冲刺无敌帧直接穿过；骑乘时侧向避让；1s 免疫期内照常追击）
+          // 接触判定（只减速不扣血；冲刺无敌帧直接穿过；骑乘时侧向避让；免疫期内照常追击）
           const hitDist = p.radius + sp.radius + 2;
           if (rawDist <= hitDist && !p.dashActive) {
             if (p.benchTimer > 0) {

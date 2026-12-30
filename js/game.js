@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.0.1》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
@@ -113,6 +113,7 @@
   const CRYSTAL_SLOW_MULT = 0.70;
 
   // 按难度分级的哥伦比娅召唤月灵规则（三月重临下努昂诺塔同时最多 1 只）
+  const SPIRIT_CHASE_SECONDS = 8;
   const SPIRIT_SUMMON_RULES = {
     easy: { maxCount: 0, firstDelay: 9999, interval: 9999, allowLuonnotar: false },
     normal: { maxCount: 2, firstDelay: 5.0, interval: 15.0, allowLuonnotar: false },
@@ -1514,7 +1515,7 @@
         p.vx = p.dashDirX * dashSpeed;
         p.vy = p.dashDirY * dashSpeed;
         p.dashGhostTimer = (p.dashGhostTimer || 0) - dt;
-        if (p.dashGhostTimer <= 0) {
+        if (!riding && p.dashGhostTimer <= 0) {
           p.dashGhostTimer = 0.036;
           st.afterimages.push({ x: p.x, y: p.y, alpha: 1.0 });
         }
@@ -2206,7 +2207,7 @@
         state: 'patrol',
         idleTimer: 0,
         chaseTimer: 0,
-        chaseLimit: 6.0,
+        chaseLimit: SPIRIT_CHASE_SECONDS,
         stateTimer: 0,
         vanishProgress: 0,
         bubbleTimer: 0,
@@ -2226,6 +2227,7 @@
       const dy = sp.y - fromY;
       const len = Math.hypot(dx, dy) || 1;
       sp.state = 'wobble';
+      sp.repelled = true;
       sp.stateTimer = 2.6;
       sp.bubbleTimer = 0.08;
       sp.vx = 0;
@@ -2240,7 +2242,7 @@
       if (!sp || sp.state === 'vanish') return;
       sp.state = 'vanish';
       sp.vanishProgress = 0;
-      sp.stateTimer = 0.6;
+      sp.stateTimer = 0.95;
       sp.vx = 0;
       sp.vy = 0;
       sp.bounceVx = 0;
@@ -2284,7 +2286,7 @@
         if (!Number.isFinite(sp.slowDuration) || sp.slowDuration <= 0) sp.slowDuration = isLuon ? 3.0 : 2.5;
         if (!Number.isFinite(sp.idleTimer)) sp.idleTimer = 0;
         if (!Number.isFinite(sp.chaseTimer)) sp.chaseTimer = 0;
-        if (!Number.isFinite(sp.chaseLimit) || sp.chaseLimit <= 0) sp.chaseLimit = 6.0;
+
         if (!Number.isFinite(sp.patrolAngle)) sp.patrolAngle = 0;
         if (!Number.isFinite(sp.patrolSpeed)) sp.patrolSpeed = isLuon ? 1.65 : 1.90;
         if (!Number.isFinite(sp.patrolRadius)) sp.patrolRadius = (sp.detectRadius || (isLuon ? 108 : 90)) * 0.66;
@@ -2316,9 +2318,8 @@
           const distToZone = Math.hypot(p.x - sp.anchorX, p.y - sp.anchorY);
           if ((sp.spawnGrace || 0) <= 0 && distToZone <= sp.detectRadius) {
             sp.state = 'chase';
-            sp.idleTimer = 0;
             sp.chaseTimer = 0;
-            sp.chaseLimit = 5.0 + Math.random() * 3.0;
+            sp.chaseLimit = SPIRIT_CHASE_SECONDS;
             // 碰圈后给予桑多涅 1.0 秒月灵减速免疫，但月灵照常持续追击
             p.spiritImmuneTimer = Math.max(p.spiritImmuneTimer || 0, 1.0);
             st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 8, maxR: sp.detectRadius * 0.75, speed: 210, color: '#f9a8d4' });
@@ -2399,6 +2400,8 @@
                 awayX = Math.cos(fbAng);
                 awayY = Math.sin(fbAng);
               }
+              sp.hitX = p.x;
+              sp.hitY = p.y;
               sp.state = 'bounce';
               sp.stateTimer = 1.2;
               // 轻快弹开约 2.5m (75px)
@@ -2414,7 +2417,7 @@
               }
             }
           }
-          if (sp.state === 'chase' && sp.chaseTimer >= sp.chaseLimit) {
+          if (sp.state === 'chase' && sp.chaseTimer + 1e-9 >= sp.chaseLimit) {
             sp.state = 'wobble';
             sp.stateTimer = 2.6;
             sp.bubbleTimer = 0.1;
@@ -2463,7 +2466,7 @@
           }
         } else if (sp.state === 'vanish') {
           sp.stateTimer -= dt;
-          sp.vanishProgress = Math.max(0, Math.min(1, 1 - sp.stateTimer / 0.6));
+          sp.vanishProgress = Math.max(0, Math.min(1, 1 - sp.stateTimer / 0.95));
           if (sp.stateTimer <= 0) {
             st.moonSpirits.splice(i, 1);
           }
@@ -2519,6 +2522,7 @@
           } else if (item.kind === 'bench') {
             this.sound.playSFX('vortex_boost');
             st.score += 180;
+            st.afterimages.length = 0;
             p.benchTimer = BENCH_DURATION;
             p.benchMaxDuration = BENCH_DURATION;
             p.dashCooldown = Math.min(p.dashCooldown, p.dashMaxCooldown * BENCH_DASH_CD_MULT);

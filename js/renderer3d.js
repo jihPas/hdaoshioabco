@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.0.1》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -1824,16 +1824,7 @@
       });
       mesh.material = Array.isArray(mesh.material) ? stdMats : stdMats[0];
 
-      const benchBones = {};
-      if (mesh.skeleton && mesh.skeleton.bones) {
-        for (const b of mesh.skeleton.bones) {
-          if (b.name === 'Bone_GearAll01_M' || b.name === 'Bone_GearA01_L' || b.name === 'Bone_GearA01_R') {
-            benchBones[b.name] = { bone: b, baseQuat: b.quaternion.clone() };
-          }
-        }
-      }
       sandActor.benchMesh = mesh;
-      sandActor.benchBones = benchBones;
       sandActor.benchGroup.add(mesh);
     }
 
@@ -1893,36 +1884,15 @@
       standeeGroup.add(plane);
       root.add(standeeGroup);
 
-      // 桑多涅专属：奖励时间「发条浮环（凳子.pmx）」容器 + 实机斜向星轨 + 金色剩余时间弧条
+      // 桑多涅专属：奖励时间「发条浮环（凳子.pmx）」容器 + 双环蓝色尾流 + 金色剩余时间弧条
       let benchGroup = null;
-      let benchOrbit = null;
       let benchGauge = null;
       if (id === 'sandrone') {
         benchGroup = new THREE.Group();
         benchGroup.visible = false;
 
-        // 1) 斜向青蓝双线星轨光环 + 3 颗绕轨亮白星点（还原实机图一 & 图二）
-        benchOrbit = new THREE.Group();
-        benchOrbit.position.y = 1.65;
-        benchOrbit.rotation.set(0.45, 0.12, -0.58);
-        const orbitRing1 = new THREE.Mesh(
-          new THREE.TorusGeometry(1.42, 0.022, 8, 64),
-          new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        const orbitRing2 = new THREE.Mesh(
-          new THREE.TorusGeometry(1.50, 0.013, 8, 64),
-          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        benchOrbit.add(orbitRing1, orbitRing2);
-        const starGeo = new THREE.SphereGeometry(0.065, 10, 10);
-        const starMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-        for (let i = 0; i < 3; i++) {
-          const ang = (i * Math.PI * 2) / 3;
-          const star = new THREE.Mesh(starGeo, starMat);
-          star.position.set(Math.cos(ang) * 1.42, Math.sin(ang) * 1.42, 0);
-          benchOrbit.add(star);
-        }
-        benchGroup.add(benchOrbit);
+        // The PMX side gears are the emitters. Keep the seat and rider unobstructed.
+        this.benchJets = this.createBenchJets();
 
         // 2) 右侧弯曲金色弧形剩余时间条（还原实机耐力弧条，12 段实时递减）
         benchGauge = [];
@@ -1954,11 +1924,10 @@
         shadowDisk,
         standeeGroup,
         benchGroup,
-        benchOrbit,
+
         benchGauge,
         benchMesh: null,
-        benchBones: {},
-        benchGearAngle: 0,
+
         modelWrap: null,
         pmxMesh: null,
         isRevealed: false,
@@ -2830,9 +2799,9 @@
           const bt = Math.max(0, Math.min(1, (1.2 - (sp.stateTimer || 0)) / 1.2));
           const damp = Math.exp(-bt * 4.5);
           const boing = Math.sin(bt * 24.0) * 0.24 * damp;
-          h.bodyGroup.position.y = h.baseHoverY + Math.sin(bt * Math.PI) * 0.32;
+          h.bodyGroup.position.y = h.baseHoverY + Math.sin(bt * Math.PI) * 1.13;
           h.bodyGroup.rotation.x = -0.18 * damp;
-          h.bodyGroup.rotation.z = Math.sin(bt * 16.0) * 0.28 * damp;
+          h.bodyGroup.rotation.z = Math.sin(bt * 16.0) * 0.52 * damp;
           h.bodyGroup.scale.set(1.0 + boing, 1.0 - boing, 1.0 + boing * 0.4);
           h.leftEar.rotation.z = -h.baseEarSplay - 0.24 * damp;
           h.rightEar.rotation.z = h.baseEarSplay + 0.24 * damp;
@@ -2844,11 +2813,11 @@
           h.detectRing.position.set(0, 0.055, 0);
           const vp = Math.max(0, Math.min(1, sp.vanishProgress || 0));
           opacityMult = Math.max(0, 1.0 - vp);
-          const sc = 1.0 - vp * 0.72;
-          h.bodyGroup.position.y = h.baseHoverY + vp * 0.65;
+          const sc = 1.0 - vp * 0.94;
+          h.bodyGroup.position.y = h.baseHoverY + vp * 1.48;
           h.bodyGroup.scale.setScalar(sc);
           h.bodyGroup.rotation.z = Math.sin(t * 6.0 + phase) * 0.14;
-          ringScale = zoneRadiusUnits * (1.0 - vp * 0.65);
+          ringScale = zoneRadiusUnits * (1.0 - vp);
           ringOp = 0.0;
           fillOp = 0.0;
         }
@@ -3179,10 +3148,141 @@
       }
     }
 
+    createBenchJets() {
+      // One dynamic strip per gear, sampled along the actual path in world coordinates.
+      const segments=20, geometry=new THREE.BufferGeometry();
+      const positions=new THREE.BufferAttribute(new Float32Array(2*(segments+1)*2*3),3);
+      positions.setUsage(THREE.DynamicDrawUsage);
+      const indices=[], uv=[];
+      for(let side=0;side<2;side++) {
+        for(let i=0;i<=segments;i++) {
+          uv.push(0,i/segments,1,i/segments);
+          const k=2*(side*(segments+1)+i);
+          if(i) indices.push(k-2,k-1,k,k,k-1,k+1);
+        }
+      }
+      geometry.setAttribute('position',positions);
+      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      geometry.setIndex(indices);
+      const material=new THREE.ShaderMaterial({
+        transparent:true, depthWrite:false, side:THREE.DoubleSide,
+        uniforms:{power:{value:0}},
+        vertexShader:`varying vec2 v;
+          void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:`varying vec2 v;uniform float power;
+          void main(){
+            float x=abs(v.x*2.-1.);
+            vec3 c=mix(vec3(.04,.39,1.),vec3(.56,.98,1.),exp(-x*x*15.));
+            float alpha=(1.-smoothstep(.18,1.,x))*pow(1.-v.y,1.35);
+            gl_FragColor=vec4(c,power*alpha);
+          }`
+      });
+      material.userData.outlineParameters={visible:false};
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.frustumCulled=false;
+      mesh.visible=false;
+      this.scene.add(mesh);
+      return {mesh,positions,segments,history:[]};
+    }
+
+    updateBenchJets(actor,player,active,dt) {
+      const {mesh,history,positions,segments}=this.benchJets;
+      const {x,z}=actor.root.position;
+      const speed=Math.hypot(player.vx,player.vy);
+      if(!active || speed<12) {
+        history.length=0;
+        mesh.visible=false;
+        return;
+      }
+      const angle=actor.facingAngle;
+      const sin=Math.sin(angle), cos=Math.cos(angle);
+      // Local gear centres ±5.62 PMX units, rear rim at -5.02.
+      const sample={x:x-.76*sin,z:z-.76*cos,y:.8+Math.sin(this.time*3.2)*.06,sin,cos,age:0};
+      const last=history[0];
+      if(last && (Math.hypot(last.x-sample.x,last.z-sample.z)>2.2 ||
+          last.sin*sin+last.cos*cos<.6)) history.length=0;
+      const duration=player.dashActive ? .18 : .26;
+      for(const h of history) h.age+=dt;
+      while(history.length && history[history.length-1].age>duration) history.pop();
+      history.unshift(sample);
+      mesh.visible=history.length>1;
+      mesh.material.uniforms.power.value=Math.min(1,speed/200);
+      let j=0;
+      for(let i=0;i<=segments;i++) {
+        const t=i/segments;
+        while(j+1<history.length && history[j+1].age<t*duration) j++;
+        const a=history[j],b=history[j+1]||a;
+        const f=Math.min(1,Math.max(0,(t*duration-a.age)/Math.max(.0001,b.age-a.age)));
+        const width=(player.dashActive ? .31 : .22)*(1-.86*t);
+        for(let side=0;side<2;side++) for(let edge=0;edge<2;edge++) {
+          const offset=(side? .92:-.92)+(edge?width:-width);
+          positions.setXYZ(2*(side*(segments+1)+i)+edge,
+            a.x+(b.x-a.x)*f+offset*(a.cos+(b.cos-a.cos)*f),
+            a.y+(b.y-a.y)*f,
+            a.z+(b.z-a.z)*f-offset*(a.sin+(b.sin-a.sin)*f));
+        }
+      }
+      positions.needsUpdate=true;
+    }
+
+    drawSpiritFeedback(ctx,state) {
+      ctx.save();
+      ctx.textAlign='center';
+      ctx.font='bold 13px sans-serif';
+      ctx.lineWidth=3;
+      ctx.strokeStyle='#102343';
+      const label=(point,text,color)=>{
+        ctx.fillStyle=color;
+        ctx.strokeText(text,point.x,point.y);
+        ctx.fillText(text,point.x,point.y);
+      };
+      for(const sp of state.moonSpirits||[]) {
+        if(sp.state==='patrol') continue;
+        const pt=this.getActorScreenPos(sp.x,sp.y,sp.kind==='luonnotar'?3.3:2.45);
+        if(!pt.visible) continue;
+        if(sp.state==='chase') {
+          const seconds=Math.max(0,sp.chaseLimit-sp.chaseTimer);
+          label(pt,'追逐 '+Math.ceil(seconds-1e-9)+'s',seconds<=2?'#ffbc95':'#d9f9ff');
+        } else if(sp.state==='bounce') {
+          const hit=this.getActorScreenPos(sp.hitX,sp.hitY,1.3);
+          const age=1.2-sp.stateTimer;
+          if(age<.55) {
+            ctx.save();
+            ctx.globalAlpha=1-age/.55;
+            ctx.strokeStyle='#ffdf91';
+            ctx.beginPath();
+            ctx.arc(hit.x,hit.y,8+age*90,0,Math.PI*2);
+            ctx.stroke();
+            ctx.restore();
+          }
+          label(pt,'弹开','#ffe9ac');
+        } else if(sp.state==='wobble' && sp.stateTimer>1.4) {
+          label(pt,sp.repelled ? '震飞' : '追逐结束','#d9f9ff');
+        } else if(sp.state==='vanish') {
+          const t=sp.vanishProgress;
+          const c=this.getActorScreenPos(sp.x,sp.y,1.2+t);
+          ctx.save();
+          ctx.globalAlpha=Math.sin(Math.PI*t);
+          ctx.fillStyle='#e1faff';
+          for(let i=0;i<9;i++) {
+            const a=i*2.4+t;
+            ctx.fillText('✦',c.x+Math.cos(a)*(9+32*t),c.y+Math.sin(a)*(8+26*t)-24*t);
+          }
+          ctx.restore();
+        }
+      }
+      const p=state.player;
+      if(p.spiritSlowTimer>0) {
+        label(this.getActorScreenPos(p.x,p.y,-.9),'月灵减速 '+p.spiritSlowTimer.toFixed(1)+'s','#ffdf91');
+      }
+      ctx.restore();
+    }
+
     renderOverlay2D(state, mode = 'playing') {
       if (!this.overlayCtx) return;
       const ctx = this.overlayCtx;
       ctx.clearRect(0, 0, this.width, this.height);
+      if(mode==='playing') this.drawSpiritFeedback(ctx,state);
 
       // 屏幕外掉落物边缘方向导航指示（仅战斗中显示，按 gear -> bench -> cleanse 优先级绘制，净化铃最高置顶）
       if (mode === 'playing' && state && state.player && Array.isArray(state.pickups) && state.pickups.length > 0) {
@@ -3521,20 +3621,10 @@
         if (sandActor.benchGroup) {
           const showBench = isRiding && sandActor.isRevealed;
           sandActor.benchGroup.visible = showBench;
+          this.updateBenchJets(sandActor, p, showBench, dt);
           if (showBench) {
             sandActor.benchGroup.rotation.y = sandActor.facingAngle;
             sandActor.benchGroup.position.y = Math.sin(this.time * 3.2) * 0.06;
-            const dashBoost = p.dashActive ? 1 : 0;
-            sandActor.benchGearAngle += dt * (dashBoost ? 6.5 : 1.5);
-            if (sandActor.benchBones && sandActor.benchBones.Bone_GearAll01_M) {
-              const gBone = sandActor.benchBones.Bone_GearAll01_M;
-              this.tmpEuler.set(0, sandActor.benchGearAngle, 0, 'YXZ');
-              this.tmpQuat.setFromEuler(this.tmpEuler);
-              gBone.bone.quaternion.copy(gBone.baseQuat).multiply(this.tmpQuat);
-            }
-            if (sandActor.benchOrbit) {
-              sandActor.benchOrbit.rotation.y += dt * (dashBoost ? 4.8 : 1.4);
-            }
             if (sandActor.benchGauge) {
               const ratio = Math.max(0, Math.min(1, p.benchTimer / (p.benchMaxDuration || 8.0)));
               const activeCount = Math.ceil(ratio * sandActor.benchGauge.length);

@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v4.1.3》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v4.1.4》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -613,7 +613,7 @@
 
       this.width = window.innerWidth;
       this.height = window.innerHeight;
-      this.isMobile = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 900);
+      this.isMobile = window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches;
 
       // 移动端默认略微拉远视角，避免小屏视野受限
       const defaultZoom = this.isMobile ? 1.18 : 1.0;
@@ -2469,70 +2469,6 @@
     ensureSpiritResources() {
       if (this._spiritRes) return this._spiritRes;
 
-      const createVertColorGrad = (geo, stops, yMin, yMax) => {
-        const pos = geo.attributes.position;
-        const colors = new Float32Array(pos.count * 3);
-        const tmp = new THREE.Color();
-        const span = Math.max(0.0001, yMax - yMin);
-        for (let i = 0; i < pos.count; i++) {
-          const t = Math.max(0, Math.min(1, (pos.getY(i) - yMin) / span));
-          let s0 = stops[0];
-          let s1 = stops[stops.length - 1];
-          for (let k = 0; k < stops.length - 1; k++) {
-            if (t >= stops[k].t && t <= stops[k + 1].t) {
-              s0 = stops[k];
-              s1 = stops[k + 1];
-              break;
-            }
-          }
-          const lt = Math.max(0, Math.min(1, (t - s0.t) / Math.max(0.0001, s1.t - s0.t)));
-          tmp.copy(s0.c).lerp(s1.c, lt);
-          colors[i * 3] = tmp.r;
-          colors[i * 3 + 1] = tmp.g;
-          colors[i * 3 + 2] = tmp.b;
-        }
-        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        return geo;
-      };
-
-      const makeCrescentShapeGeo = (outerR, innerR, offsetY, startAng, endAng, segs = 24) => {
-        const shape = new THREE.Shape();
-        for (let i = 0; i <= segs; i++) {
-          const a = startAng + ((endAng - startAng) * i) / segs;
-          const x = Math.cos(a) * outerR;
-          const y = Math.sin(a) * outerR;
-          if (i === 0) shape.moveTo(x, y);
-          else shape.lineTo(x, y);
-        }
-        for (let i = segs; i >= 0; i--) {
-          const a = startAng + ((endAng - startAng) * i) / segs;
-          shape.lineTo(Math.cos(a) * innerR, Math.sin(a) * innerR + offsetY);
-        }
-        shape.closePath();
-        return new THREE.ShapeGeometry(shape);
-      };
-
-      const makeCurvedPlumeGeo = (height, maxW, curveX, segs = 10) => {
-        const geo = new THREE.CylinderGeometry(0.008, 1.0, height, 6, segs, false);
-        geo.translate(0, height * 0.5, 0);
-        const pos = geo.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-          const y = pos.getY(i);
-          const t = Math.max(0, Math.min(1, y / height));
-          const w = Math.sin(Math.pow(t, 0.58) * Math.PI) * maxW + (1 - t) * 0.025;
-          const x = pos.getX(i) * w + Math.pow(t, 1.7) * curveX;
-          const z = pos.getZ(i) * (maxW * 0.24 * (1 - t * 0.65));
-          pos.setXYZ(i, x, y, z);
-        }
-        geo.computeVertexNormals();
-        return createVertColorGrad(geo, [
-          { t: 0.0, c: new THREE.Color(0xf8fafc) },
-          { t: 0.45, c: new THREE.Color(0xe0f2fe) },
-          { t: 0.82, c: new THREE.Color(0xbae6fd) },
-          { t: 1.0, c: new THREE.Color(0x7dd3fc) }
-        ], 0, height);
-      };
-
       // 星空内衬裙摆 Canvas 纹理
       const sc = document.createElement('canvas');
       sc.width = 128;
@@ -2565,98 +2501,49 @@
       const starrySkirtTex = new THREE.CanvasTexture(sc);
       starrySkirtTex.encoding = THREE.sRGBEncoding;
 
-      // 普通月灵：头顶奶油黄->冰蓝短耳
-      const kTopEarGeo = createVertColorGrad(
-        new THREE.LatheGeometry([
-          new THREE.Vector2(0.025, 0.0),
-          new THREE.Vector2(0.075, 0.08),
-          new THREE.Vector2(0.095, 0.16),
-          new THREE.Vector2(0.048, 0.23),
-          new THREE.Vector2(0.008, 0.27)
-        ], 8),
-        [
-          { t: 0.0, c: new THREE.Color(0xfef9c3) },
-          { t: 0.55, c: new THREE.Color(0xf8fafc) },
-          { t: 1.0, c: new THREE.Color(0x7dd3fc) }
-        ],
-        0.0, 0.27
-      );
-      kTopEarGeo.scale(1.0, 1.0, 0.42);
+      // Sweep a tapered oval along each plume. The pale rim and narrow vein
+      // are baked into vertex colours so they survive the distant camera.
+      function plume(points, widths, palette, depth = 0.32) {
+        const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+        const colors = palette.map(c => new THREE.Color(c).convertSRGBToLinear());
+        const vertices = [], indices = [], rgb = [];
+        const segments = 32, sides = 16;
+        for (let i = 0; i <= segments; i++) {
+          const t = i / segments, p = curve.getPoint(t), d = curve.getTangent(t);
+          const u = t * (widths.length - 1), j = Math.min(Math.floor(u), widths.length - 2);
+          const w = Math.max(0.0001, widths[j] + (widths[j+1] - widths[j]) * (u-j));
+          const v = t * (colors.length - 1), k = Math.min(Math.floor(v), colors.length - 2);
+          const color = colors[k].clone().lerp(colors[k+1], v-k);
+          for (let a = 0; a < sides; a++) {
+            const angle = a * 2 * Math.PI / sides, x = Math.cos(angle), z = Math.sin(angle);
+            vertices.push(p.x - d.y*w*x, p.y + d.x*w*x, p.z + z*w*depth);
+            const rim = Math.pow(Math.abs(x), 12) * 0.88 + Math.pow(Math.abs(z), 60) * 0.36;
+            const c = color.clone().lerp(new THREE.Color(0xffffff), rim);
+            rgb.push(c.r,c.g,c.b);
+            if (i) {
+              const b = (i-1)*sides+a, n = (i-1)*sides+(a+1)%sides;
+              indices.push(b,n,b+sides,n,n+sides,b+sides);
+            }
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+        geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+        geo.setIndex(indices);
+        return geo;
+      }
 
-      // 普通月灵：透白 -> 淡粉紫 -> 奶油黄 -> 冰蓝尖 的水滴形超长垂耳
-      const kLongEarGeo = createVertColorGrad(
-        new THREE.LatheGeometry([
-          new THREE.Vector2(0.036, 0.0),
-          new THREE.Vector2(0.056, -0.22),
-          new THREE.Vector2(0.105, -0.45),
-          new THREE.Vector2(0.132, -0.62),
-          new THREE.Vector2(0.095, -0.76),
-          new THREE.Vector2(0.015, -0.84)
-        ], 10),
-        [
-          { t: 0.0, c: new THREE.Color(0x7dd3fc) },
-          { t: 0.20, c: new THREE.Color(0xfef3c7) },
-          { t: 0.50, c: new THREE.Color(0xe9d5ff) },
-          { t: 1.0, c: new THREE.Color(0xf8fafc) }
-        ],
-        -0.84, 0.0
-      );
-      kLongEarGeo.scale(1.0, 1.0, 0.34);
-
-      // 普通月灵：半透明短尾身
-      const kTailGeo = createVertColorGrad(
-        new THREE.LatheGeometry([
-          new THREE.Vector2(0.012, -0.48),
-          new THREE.Vector2(0.068, -0.32),
-          new THREE.Vector2(0.128, -0.14),
-          new THREE.Vector2(0.105, -0.02),
-          new THREE.Vector2(0.065, 0.04)
-        ], 10),
-        [
-          { t: 0.0, c: new THREE.Color(0xc7d2fe) },
-          { t: 0.55, c: new THREE.Color(0xe0f2fe) },
-          { t: 1.0, c: new THREE.Color(0xf8fafc) }
-        ],
-        -0.48, 0.04
-      );
-
-      // 努昂诺塔：超长宽大丝带垂耳（大幅八字展开）
-      const lLongEarGeo = createVertColorGrad(
-        new THREE.LatheGeometry([
-          new THREE.Vector2(0.048, 0.0),
-          new THREE.Vector2(0.088, -0.32),
-          new THREE.Vector2(0.148, -0.72),
-          new THREE.Vector2(0.158, -0.96),
-          new THREE.Vector2(0.102, -1.16),
-          new THREE.Vector2(0.012, -1.28)
-        ], 10),
-        [
-          { t: 0.0, c: new THREE.Color(0xbae6fd) },
-          { t: 0.28, c: new THREE.Color(0xe0f2fe) },
-          { t: 0.65, c: new THREE.Color(0xfce7f3) },
-          { t: 1.0, c: new THREE.Color(0xf8fafc) }
-        ],
-        -1.28, 0.0
-      );
-      lLongEarGeo.scale(1.0, 1.0, 0.28);
-
-      // 努昂诺塔：冰蓝叠樱粉花瓣小斗篷
-      const lCloakPetalGeo = createVertColorGrad(
-        new THREE.LatheGeometry([
-          new THREE.Vector2(0.018, -0.46),
-          new THREE.Vector2(0.11, -0.32),
-          new THREE.Vector2(0.16, -0.14),
-          new THREE.Vector2(0.11, -0.02),
-          new THREE.Vector2(0.06, 0.03)
-        ], 8),
-        [
-          { t: 0.0, c: new THREE.Color(0xfbcfe8) },
-          { t: 0.45, c: new THREE.Color(0xe0f2fe) },
-          { t: 1.0, c: new THREE.Color(0xf8fafc) }
-        ],
-        -0.46, 0.03
-      );
-      lCloakPetalGeo.scale(0.95, 1.0, 0.48);
+      const pearl = [0xeef4ff,0xa4befb,0xfff9ec];
+      const head = new THREE.SphereGeometry(1,40,26);
+      const pos = head.attributes.position, shades = [];
+      for (let i=0; i<pos.count; i++) {
+        const y = pos.getY(i);
+        const c = new THREE.Color(0x9db4f5).convertSRGBToLinear()
+          .lerp(new THREE.Color(0xffffff), Math.min(1, 0.22 + 0.7*y*y + 0.35*Math.abs(pos.getX(i))**6));
+        shades.push(c.r,c.g,c.b);
+        pos.setX(i,pos.getX(i)*(1-0.13*y));
+      }
+      head.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
 
       const createSpiritZoneTexture = (isLuonnotar) => {
         if (typeof document === 'undefined' || !document.createElement) return null;
@@ -2731,6 +2618,11 @@
         return new THREE.CanvasTexture(c);
       };
 
+      const skirt = new THREE.CylinderGeometry(0.105,0.29,0.72,64);
+      const hem = skirt.attributes.position;
+      for (let i=0; i<hem.count; i++) {
+        if (hem.getY(i)<0) hem.setY(i,-0.36 + 0.029*Math.cos(8*Math.atan2(hem.getX(i),hem.getZ(i))));
+      }
       this._spiritRes = {
         haloTex: createMoonHaloTexture(),
         contactTex: this.contactShadowTex || (this.contactShadowTex = createContactShadowTexture()),
@@ -2740,30 +2632,23 @@
         detectRingGeo: new THREE.RingGeometry(0.955, 1.0, 48),
         detectFillGeo: new THREE.PlaneGeometry(2.0, 2.0),
         shadowGeo: new THREE.PlaneGeometry(1.35, 1.35),
-        // 普通月灵
-        kHeadGeo: new THREE.SphereGeometry(0.25, 20, 16),
-        kCoreGeo: new THREE.SphereGeometry(0.088, 14, 12),
-        kCoreHaloGeo: new THREE.PlaneGeometry(0.50, 0.50),
-        kTopEarGeo,
-        kCheekWingGeo: new THREE.ConeGeometry(0.056, 0.22, 6),
-        kLongEarGeo,
-        kCollarPetalGeo: new THREE.ConeGeometry(0.068, 0.21, 4),
-        kTailGeo,
-        // 努昂诺塔
-        lHeadGeo: new THREE.SphereGeometry(0.37, 22, 18),
-        lForeheadMoonGeo: makeCrescentShapeGeo(0.095, 0.072, 0.044, Math.PI * 1.12, Math.PI * 1.88, 16),
-        lClosedEyeGeo: new THREE.TorusGeometry(0.078, 0.012, 6, 14, Math.PI * 0.72),
-        lTopPlumeMainGeo: makeCurvedPlumeGeo(0.56, 0.14, -0.18, 9),
-        lTopPlumeSubGeo: makeCurvedPlumeGeo(0.38, 0.095, -0.11, 8),
-        lCheekTuftGeo: makeCurvedPlumeGeo(0.24, 0.068, 0.09, 6),
-        lLongEarGeo,
-        lEarMoonMarkGeo: makeCrescentShapeGeo(0.052, 0.038, 0.022, Math.PI * 1.1, Math.PI * 1.9, 12),
-        lCloakPetalGeo,
-        lPawGeo: new THREE.SphereGeometry(0.058, 10, 8),
-        lStarSkirtGeo: new THREE.CylinderGeometry(0.15, 0.30, 0.38, 16, 1, false),
-        lBackCrescentGeo: new THREE.TorusGeometry(0.62, 0.082, 12, 36, Math.PI * 1.38),
-        lBackThinArcGeo: new THREE.TorusGeometry(0.78, 0.014, 6, 32, Math.PI * 1.55),
-        lSparkStarGeo: new THREE.OctahedronGeometry(0.048, 0)
+        head,
+        orb: new THREE.SphereGeometry(1,16,12),
+        glow: new THREE.PlaneGeometry(1,1),
+        star: new THREE.OctahedronGeometry(1),
+        bow: plume([[0,0,0],[0.12,0.105,0],[0.23,0.13,0],[0.32,0.2,0]], [0.02,0.078,0.086,0.052,0], [0xffedb9,0xfffeef,0x8feaff]),
+        crown: plume([[0,0,0],[0.22,0.17,0],[0.39,0.48,-0.035],[0.45,0.88,-0.06]], [0.012,0.095,0.15,0.114,0], pearl),
+        barb: plume([[0,0,0],[0.29,0.12,0],[0.51,0.32,0],[0.56,0.56,0]], [0.014,0.048,0.061,0.042,0], [0xffffff,0x729ff2,0xffffff]),
+        cheek: plume([[0,0,0],[0.14,-0.16,0],[0.24,-0.23,0],[0.36,-0.21,0]], [0.036,0.077,0.085,0.052,0], pearl),
+        drop: plume([[0,0,0],[0.03,-0.43,0],[0.07,-0.85,-0.04],[0.02,-1.23,0]], [0.035,0.048,0.089,0.144,0.17,0.123,0], [0xcceaff,0x9cb9fe,0xe4edff,0xfffbd6,0x91eaff],0.52),
+        train: plume([[0,0,0],[-0.07,-0.62,0],[-0.15,-1.23,-0.06],[-0.09,-1.85,0],[0.06,-2.23,0]], [0.036,0.07,0.13,0.177,0.148,0.085,0], [0xa3b8ed,0xd6e4ff,0xfffdeb,0x92bafa,0xb2fcff]),
+        petal: plume([[0,0,0],[0.09,-0.29,0.08],[0.28,-0.63,0.11],[0.52,-0.76,0.03]], [0.04,0.101,0.139,0.09,0], [0xfcfdff,0xb7dcff,0x8daefa,0xffffff]),
+        stole: plume([[0,0,0],[0.2,-0.22,0],[0.38,-0.61,0],[0.56,-0.78,0]], [0.014,0.061,0.092,0.048,0], [0xffffff,0xffdbeb,0xb8cbff]),
+        lid: plume([[-0.104,0.024,-0.03],[0,-0.01,0],[0.117,0.047,-0.072]], [0,0.014,0.019,0.017,0], [0xffffff,0xffffff]),
+        moon: plume([[-0.12,0.065,-0.026],[-0.085,0,0],[0,-0.025,0.012],[0.085,0,0],[0.12,0.065,-0.026]], [0,0.033,0.042,0.033,0], [0xfff9db,0xffdc78,0xfff9db]),
+        crescent: plume([[0.18,0.72,0],[-0.44,0.54,0],[-0.69,0,0],[-0.47,-0.46,0],[0,-0.64,0],[0.62,-0.16,0]], [0,0.091,0.143,0.121,0.062,0.025,0], [0xfffcf4,0xffedb2,0xffffff]),
+        orbit: new THREE.TorusGeometry(0.87,0.006,5,70,4.7),
+        skirt
       };
       return this._spiritRes;
     }
@@ -2773,14 +2658,9 @@
       const noOutline = { visible: false };
       const isLuonnotar = kind === 'luonnotar';
       const fadeMats = [];
-      const emissiveMats = [];
-
-      const regFade = (mat, trackEmissive = false) => {
+      const regFade = (mat) => {
         mat.userData.outlineParameters = noOutline;
         fadeMats.push({ mat, baseOp: mat.opacity !== undefined ? mat.opacity : 1.0 });
-        if (trackEmissive && mat.emissiveIntensity !== undefined) {
-          emissiveMats.push({ mat, baseEmissive: mat.emissiveIntensity });
-        }
         return mat;
       };
 
@@ -2822,7 +2702,7 @@
       root.add(detectRing);
 
       const bodyGroup = new THREE.Group();
-      const baseHoverY = isLuonnotar ? 0.88 : 0.68;
+      const baseHoverY = isLuonnotar ? 1.16 : 0.92;
       bodyGroup.position.y = baseHoverY;
       root.add(bodyGroup);
 
@@ -2833,238 +2713,74 @@
       let haloGroup = null;
       let baseEarSplay = 0.24;
 
-      if (!isLuonnotar) {
-        // ===== 普通月灵 kuuhenki（图二，身高 ~1.15） =====
-        const headMat = regFade(applyNacreFresnel(new THREE.MeshStandardMaterial({
-          color: 0xe0f2fe, emissive: 0x7dd3fc, emissiveIntensity: 0.52,
-          roughness: 0.24, metalness: 0.12, transparent: true, opacity: 0.88
-        }), 'silvermoon-spirit-nacre'), true);
-        const earMat = regFade(new THREE.MeshStandardMaterial({
-          vertexColors: true, color: 0xffffff, emissive: 0x93c5fd, emissiveIntensity: 0.48,
-          roughness: 0.28, metalness: 0.08, transparent: true, opacity: 0.86, side: THREE.DoubleSide
-        }), true);
-        const tailMat = regFade(new THREE.MeshStandardMaterial({
-          vertexColors: true, color: 0xffffff, emissive: 0x818cf8, emissiveIntensity: 0.42,
-          roughness: 0.3, transparent: true, opacity: 0.72
-        }), true);
-
-        headGroup.position.set(0, 0.26, 0);
-        const headMesh = new THREE.Mesh(res.kHeadGeo, headMat);
-        headMesh.scale.set(1.12, 0.96, 1.04);
-        headGroup.add(headMesh);
-
-        // 面部中央纯白发光光核（无眼！）
-        const coreMat = regFade(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 }));
-        const coreMesh = new THREE.Mesh(res.kCoreGeo, coreMat);
-        coreMesh.position.set(0, 0.0, 0.245);
-        const coreHaloMat = regFade(new THREE.MeshBasicMaterial({
-          map: res.haloTex, color: 0xe0f2fe, transparent: true, opacity: 0.78,
-          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-        }));
-        const coreHalo = new THREE.Mesh(res.kCoreHaloGeo, coreHaloMat);
-        coreHalo.position.set(0, 0.0, 0.28);
-        headGroup.add(coreMesh, coreHalo);
-
-        // 头顶蝴蝶结状奶油黄->冰蓝短耳
-        topEars.position.set(0, 0.20, -0.02);
-        const topEarL = new THREE.Mesh(res.kTopEarGeo, earMat);
-        topEarL.rotation.set(0.12, 0.1, 0.88);
-        const topEarR = new THREE.Mesh(res.kTopEarGeo, earMat);
-        topEarR.rotation.set(0.12, -0.1, -0.88);
-        topEars.add(topEarL, topEarR);
-        headGroup.add(topEars);
-
-        // 脸颊两侧短耳翼
-        const cheekL = new THREE.Mesh(res.kCheekWingGeo, earMat);
-        cheekL.position.set(-0.24, -0.02, 0.02);
-        cheekL.scale.set(0.75, 1.0, 0.42);
-        cheekL.rotation.z = 1.15;
-        const cheekR = new THREE.Mesh(res.kCheekWingGeo, earMat);
-        cheekR.position.set(0.24, -0.02, 0.02);
-        cheekR.scale.set(0.75, 1.0, 0.42);
-        cheekR.rotation.z = -1.15;
-        headGroup.add(cheekL, cheekR);
-
-        // 一对垂过下身的水滴形渐变超长垂耳
-        baseEarSplay = 0.24;
-        leftEar.position.set(-0.18, -0.02, -0.04);
-        leftEar.rotation.z = -baseEarSplay;
-        const leMesh = new THREE.Mesh(res.kLongEarGeo, earMat);
-        leftEar.add(leMesh);
-
-        rightEar.position.set(0.18, -0.02, -0.04);
-        rightEar.rotation.z = baseEarSplay;
-        const reMesh = new THREE.Mesh(res.kLongEarGeo, earMat);
-        rightEar.add(reMesh);
-        headGroup.add(leftEar, rightEar);
-
-        // 倒 V 形半透明花瓣小领结 + 收细短尾身
-        const collar = new THREE.Group();
-        collar.position.set(0, 0.02, 0.02);
-        for (let i = 0; i < 4; i++) {
-          const ang = (i - 1.5) * 0.48;
-          const petal = new THREE.Mesh(res.kCollarPetalGeo, earMat);
-          petal.scale.set(0.85, 1.0, 0.36);
-          petal.position.set(Math.sin(ang) * 0.10, -0.06, Math.cos(ang) * 0.08);
-          petal.rotation.set(0.28, 0, Math.sin(ang) * 0.72 + Math.PI);
-          collar.add(petal);
+      const royal = isLuonnotar;
+      const satin = regFade(new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, side:THREE.DoubleSide}));
+      const light = regFade(new THREE.MeshBasicMaterial({color:0xfffef4, transparent:true}));
+      const glow = regFade(new THREE.MeshBasicMaterial({map:res.haloTex, opacity:0.54, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false}));
+      function part(parent, geo, x,y,z, sx=1,sy=1,sz=1, mat=satin) {
+        const m = new THREE.Mesh(res[geo],mat);
+        m.position.set(x,y,z);
+        m.scale.set(sx,sy,sz);
+        parent.add(m);
+        return m;
+      }
+      const figure = new THREE.Group();
+      bodyGroup.add(figure);
+      figure.add(headGroup,leftEar,rightEar);
+      headGroup.add(topEars);
+      headGroup.position.y = 0.39;
+      figure.scale.setScalar(royal ? 0.94 : 0.79);
+      const radius = royal ? 0.37 : 0.265;
+      part(headGroup,'head',0,0,0,radius,radius*0.92,radius*0.9);
+      topEars.position.y = radius*0.76;
+      baseEarSplay = royal ? 0.91 : 0.28;
+      for (const side of [-1,1]) {
+        const ear = side < 0 ? leftEar : rightEar;
+        ear.position.set(side*radius*0.8,0.36,-0.06);
+        ear.rotation.z = side*baseEarSplay;
+        part(ear, royal?'train':'drop',0,0,0,side);
+        part(headGroup,'cheek',side*radius*0.7,0.135,0.076,side*(royal?1:0.74),royal?1:0.78);
+        part(topEars,royal?'crown':'bow',0.046*side,0,0,side);
+        if (royal) {
+          part(topEars,'barb',side*0.06,0,0.032,side);
+          part(headGroup,'lid',side*0.173,-0.106,0.293,side);
+          part(ear,'moon',-0.13*side,-1.49,0.06,0.26,0.26,0.26);
         }
-        const tail = new THREE.Mesh(res.kTailGeo, tailMat);
-        tail.position.set(0, 0.04, 0);
-
-        bodyGroup.add(headGroup, collar, tail);
-      } else {
-        // ===== 努昂诺塔 luonnotar（图一，大头吉祥物比例，身高 ~1.65） =====
-        const headMat = regFade(applyNacreFresnel(new THREE.MeshStandardMaterial({
-          color: 0xeef6ff, emissive: 0x93c5fd, emissiveIntensity: 0.46,
-          roughness: 0.25, metalness: 0.12, transparent: true, opacity: 0.94
-        }), 'silvermoon-spirit-nacre'), true);
-        const plumeMat = regFade(new THREE.MeshStandardMaterial({
-          vertexColors: true, color: 0xffffff, emissive: 0x7dd3fc, emissiveIntensity: 0.50,
-          roughness: 0.28, transparent: true, opacity: 0.9, side: THREE.DoubleSide
-        }), true);
-        const earMat = regFade(new THREE.MeshStandardMaterial({
-          vertexColors: true, color: 0xffffff, emissive: 0xbae6fd, emissiveIntensity: 0.46,
-          roughness: 0.28, transparent: true, opacity: 0.88, side: THREE.DoubleSide
-        }), true);
-        const cloakMat = regFade(new THREE.MeshStandardMaterial({
-          vertexColors: true, color: 0xffffff, emissive: 0xf9a8d4, emissiveIntensity: 0.30,
-          roughness: 0.32, transparent: true, opacity: 0.86, side: THREE.DoubleSide
-        }), true);
-        const skirtMat = regFade(new THREE.MeshStandardMaterial({
-          map: res.starrySkirtTex, emissive: 0x1e3a8a, emissiveIntensity: 0.62,
-          roughness: 0.42, transparent: true, opacity: 0.95, side: THREE.DoubleSide
-        }), true);
-        const moonGoldMat = regFade(new THREE.MeshBasicMaterial({
-          color: 0xfef3c7, transparent: true, opacity: 0.96, side: THREE.DoubleSide
-        }));
-        const eyeMat = regFade(new THREE.MeshBasicMaterial({
-          color: 0x94a3b8, transparent: true, opacity: 0.68
-        }));
-        const haloMat = regFade(applyNacreFresnel(new THREE.MeshStandardMaterial({
-          color: 0xf8fafc, emissive: 0x7dd3fc, emissiveIntensity: 0.92,
-          roughness: 0.2, metalness: 0.25, transparent: true, opacity: 0.88
-        }), 'silvermoon-spirit-nacre'), true);
-        const sparkMat = regFade(new THREE.MeshBasicMaterial({
-          color: 0xfef9c3, transparent: true, opacity: 0.95
-        }));
-
-        // 明显放大、横向略扁的圆润团子大头
-        headGroup.position.set(0, 0.34, 0.04);
-        const headMesh = new THREE.Mesh(res.lHeadGeo, headMat);
-        headMesh.scale.set(1.22, 0.95, 1.05);
-        headGroup.add(headMesh);
-
-        // 额头留足留白 + 奶油暖金胖弯月印记
-        const foreheadMoon = new THREE.Mesh(res.lForeheadMoonGeo, moonGoldMat);
-        foreheadMoon.position.set(0, 0.145, 0.388);
-        headGroup.add(foreheadMoon);
-
-        // 两只大幅拉开间距、落在下半脸的温柔向下弯弧闭眼
-        const eyeL = new THREE.Mesh(res.lClosedEyeGeo, eyeMat);
-        eyeL.position.set(-0.195, -0.095, 0.372);
-        eyeL.rotation.set(0.08, -0.22, Math.PI * 1.14);
-        const eyeR = new THREE.Mesh(res.lClosedEyeGeo, eyeMat);
-        eyeR.position.set(0.195, -0.095, 0.372);
-        eyeR.rotation.set(0.08, 0.22, Math.PI * 1.14);
-        headGroup.add(eyeL, eyeR);
-
-        // 头顶高挑向内弯的双层新月羽翼耳
-        topEars.position.set(0, 0.30, -0.04);
-        const plumeL1 = new THREE.Mesh(res.lTopPlumeMainGeo, plumeMat);
-        plumeL1.position.set(-0.08, 0, 0);
-        plumeL1.rotation.set(0.06, 0.15, 0.36);
-        const plumeL2 = new THREE.Mesh(res.lTopPlumeSubGeo, plumeMat);
-        plumeL2.position.set(-0.16, -0.02, -0.02);
-        plumeL2.rotation.set(0.08, 0.22, 0.72);
-        const plumeR1 = new THREE.Mesh(res.lTopPlumeMainGeo, plumeMat);
-        plumeR1.position.set(0.08, 0, 0);
-        plumeR1.scale.x = -1;
-        plumeR1.rotation.set(0.06, -0.15, -0.36);
-        const plumeR2 = new THREE.Mesh(res.lTopPlumeSubGeo, plumeMat);
-        plumeR2.position.set(0.16, -0.02, -0.02);
-        plumeR2.scale.x = -1;
-        plumeR2.rotation.set(0.08, -0.22, -0.72);
-        topEars.add(plumeL1, plumeL2, plumeR1, plumeR2);
-        headGroup.add(topEars);
-
-        // 脸颊微翘短翼
-        const tuftL = new THREE.Mesh(res.lCheekTuftGeo, earMat);
-        tuftL.position.set(-0.37, 0.01, 0.02);
-        tuftL.rotation.z = 1.24;
-        const tuftR = new THREE.Mesh(res.lCheekTuftGeo, earMat);
-        tuftR.position.set(0.37, 0.01, 0.02);
-        tuftR.scale.x = -1;
-        tuftR.rotation.z = -1.24;
-        headGroup.add(tuftL, tuftR);
-
-        // 一对向左右大幅八字张开的超长宽大垂耳（下端嵌小月牙发光纹饰）
-        baseEarSplay = 0.56;
-        leftEar.position.set(-0.28, -0.04, -0.06);
-        leftEar.rotation.z = -baseEarSplay;
-        const lEarMesh = new THREE.Mesh(res.lLongEarGeo, earMat);
-        const lMark = new THREE.Mesh(res.lEarMoonMarkGeo, moonGoldMat);
-        lMark.position.set(0, -0.86, 0.048);
-        leftEar.add(lEarMesh, lMark);
-
-        rightEar.position.set(0.28, -0.04, -0.06);
-        rightEar.rotation.z = baseEarSplay;
-        const rEarMesh = new THREE.Mesh(res.lLongEarGeo, earMat);
-        const rMark = new THREE.Mesh(res.lEarMoonMarkGeo, moonGoldMat);
-        rMark.position.set(0, -0.86, 0.048);
-        rightEar.add(rEarMesh, rMark);
-        headGroup.add(leftEar, rightEar);
-
-        // 胸前合十层叠花瓣斗篷 + 深蓝星空裙底
-        const torso = new THREE.Group();
-        torso.position.set(0, -0.06, 0.02);
-        const starSkirt = new THREE.Mesh(res.lStarSkirtGeo, skirtMat);
-        starSkirt.position.set(0, -0.22, -0.02);
-        torso.add(starSkirt);
-
-        const cloakFrontL = new THREE.Mesh(res.lCloakPetalGeo, cloakMat);
-        cloakFrontL.position.set(-0.08, 0.02, 0.06);
-        cloakFrontL.rotation.set(0.18, 0.25, -0.26);
-        const cloakFrontR = new THREE.Mesh(res.lCloakPetalGeo, cloakMat);
-        cloakFrontR.position.set(0.08, 0.02, 0.06);
-        cloakFrontR.rotation.set(0.18, -0.25, 0.26);
-        const cloakBack = new THREE.Mesh(res.lCloakPetalGeo, earMat);
-        cloakBack.position.set(0, 0.02, -0.10);
-        cloakBack.scale.set(1.25, 0.96, 0.72);
-        const pawL = new THREE.Mesh(res.lPawGeo, headMat);
-        pawL.position.set(-0.042, -0.08, 0.16);
-        const pawR = new THREE.Mesh(res.lPawGeo, headMat);
-        pawR.position.set(0.042, -0.08, 0.16);
-        torso.add(cloakFrontL, cloakFrontR, cloakBack, pawL, pawR);
-
-        // 后置新月圣环（留足 z=-0.46 间距不挡大头轮廓）+ 3 颗环绕十字星光点
+      }
+      const dress = new THREE.Group();
+      figure.add(dress);
+      dress.position.y = royal ? 0.12 : 0.18;
+      if (!royal) dress.scale.setScalar(0.56);
+      for (let i=0;i<8;i++) {
+        const panel = new THREE.Group();
+        panel.rotation.y = i*Math.PI/4;
+        dress.add(panel);
+        part(panel,'petal',0,0,0.075,0.77,0.93,1).rotation.y = -1.18;
+      }
+      for (const side of [-1,1]) {
+        part(dress,'stole',0,0,0.26,side);
+        part(dress,'orb',side*0.056,-0.04,0.254,0.054,0.069,0.06,light);
+      }
+      if (royal) {
+        part(headGroup,'moon',0,0.143,0.309);
+        part(dress,'skirt',0,-0.415,0,1,1,1,regFade(new THREE.MeshBasicMaterial({map:res.starrySkirtTex,transparent:true})));
         haloGroup = new THREE.Group();
-        haloGroup.position.set(0, 0.14, -0.46);
-        const mainArc = new THREE.Mesh(res.lBackCrescentGeo, haloMat);
-        mainArc.rotation.z = Math.PI * 0.62;
-        const thinArc = new THREE.Mesh(res.lBackThinArcGeo, moonGoldMat);
-        thinArc.rotation.z = -0.35;
-        const haloGlowMat = regFade(new THREE.MeshBasicMaterial({
-          map: res.haloTex, color: 0xe0f2fe, transparent: true, opacity: 0.38,
-          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-        }));
-        const haloGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), haloGlowMat);
-        haloGlow.position.z = -0.06;
-        haloGroup.add(haloGlow, mainArc, thinArc);
-        for (let i = 0; i < 3; i++) {
-          const ang = (i * Math.PI * 2) / 3 + 0.4;
-          const sp = new THREE.Mesh(res.lSparkStarGeo, sparkMat);
-          sp.position.set(Math.cos(ang) * 0.86, Math.sin(ang) * 0.86, 0.04);
-          sp.scale.set(0.75, 1.45, 0.75);
-          haloGroup.add(sp);
+        figure.add(haloGroup);
+        haloGroup.position.set(0,0.55,-0.43);
+        part(haloGroup,'crescent',0,0,0);
+        part(haloGroup,'orbit',0,0,0,1,1,1,light).rotation.z = 1.79;
+        for (const angle of [2.51,2.92,3.83,5.85]) {
+          part(haloGroup,'star',0.87*Math.cos(angle),0.87*Math.sin(angle),0,0.032,0.085,0.032,light);
         }
-
-        bodyGroup.add(haloGroup, headGroup, torso);
+      } else {
+        part(headGroup,'orb',0,0,0.216,0.083,0.083,0.06,light);
+        part(headGroup,'glow',0,0,0.3,0.42,0.42,1,glow);
+        part(figure,'head',0,-0.18,0,0.128,0.302,0.128);
       }
 
       return {
-        root, bodyGroup, headGroup, leftEar, rightEar, topEars, detectRing, haloGroup,
-        detectRingMat, detectFillMat, shadowMat, fadeMats, emissiveMats,
+        root, bodyGroup, figure, headGroup, leftEar, rightEar, topEars, detectRing, haloGroup,
+        detectRingMat, detectFillMat, shadowMat, fadeMats, glow,
         baseHoverY, baseEarSplay, detectRadiusUnits,
         facingYaw: 0, kind
       };
@@ -3093,14 +2809,9 @@
 
         // 平滑朝向移动方向（wobble/vanish 时轻轻面向镜头方便观赏歪头摇摆姿态）
         const spd = Math.hypot(sp.vx || 0, sp.vy || 0);
-        let targetYaw = h.facingYaw;
-        if (sp.state === 'wobble' || sp.state === 'bounce' || sp.state === 'vanish') {
-          targetYaw = Math.atan2(this.camera.position.x - p3.x, this.camera.position.z - p3.z);
-        } else if (spd > 6) {
-          targetYaw = Math.atan2(sp.vx, sp.vy);
-        } else {
-          targetYaw = Math.atan2(this.camera.position.x - p3.x, this.camera.position.z - p3.z);
-        }
+        // Keep the face readable from the elevated camera, banking into turns.
+        const cameraYaw = Math.atan2(this.camera.position.x - p3.x, this.camera.position.z - p3.z);
+        const targetYaw = cameraYaw + (spd > 6 ? 0.46 * Math.sin(Math.atan2(sp.vx,sp.vy)-cameraYaw) : 0);
         h.facingYaw = lerpAngle(h.facingYaw, targetYaw, 1 - Math.exp(-9 * dt));
         h.bodyGroup.rotation.y = h.facingYaw;
 
@@ -3199,9 +2910,10 @@
           fillOp = 0.0;
         }
 
+        h.figure.rotation.x = -0.61 - h.bodyGroup.rotation.x * 0.72;
         if (h.haloGroup) {
           h.haloGroup.rotation.z = Math.sin(t * 1.4 + phase) * 0.16;
-          h.haloGroup.rotation.y += dt * (sp.state === 'chase' ? 1.1 : 0.45);
+          h.haloGroup.rotation.y = Math.sin(t * 1.2 + phase) * 0.12;
         }
 
         h.detectRing.scale.setScalar(ringScale);
@@ -3213,9 +2925,7 @@
         for (const fm of h.fadeMats) {
           fm.mat.opacity = fm.baseOp * opacityMult;
         }
-        for (const em of h.emissiveMats) {
-          em.mat.emissiveIntensity = em.baseEmissive * emissiveMult;
-        }
+        h.glow.opacity *= emissiveMult;
       }
 
       // 清理已移除的月灵（仅销毁实例独立材质，保留共享几何体/纹理）

@@ -1069,3 +1069,10 @@ body.is-touch-device:has(#mobile-controls:not(.hidden)) .version-watermark {
     opacity: 0.42;
   }
 }
+
+.dash-fill, .interference-fill { transform-origin: left; transition: transform 80ms linear; }
+#performance-stats {
+  position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+  background: #08122be6; color: #daf6ff; padding: 6px 12px; border-radius: 8px;
+  font: 12px/1.5 monospace; z-index: 9999; pointer-events: none; width: max-content; max-width: 92vw;
+}

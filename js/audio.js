@@ -10,6 +10,7 @@
       this.ctx = null;
       this.masterGain = null;
       this.muted = false;
+      this.paused = false;
       this.bgmTimer = null;
       this.bgmStep = 0;
       this.currentMode = 'easy';
@@ -30,6 +31,17 @@
       }
     }
 
+    pauseAudio() {
+      this.paused = true;
+      if (this.ctx) this.ctx.suspend().catch(() => {});
+    }
+
+    resumeAudio() {
+      this.paused = false;
+      this.init();
+      if (this.ctx) this.ctx.resume().catch(() => {});
+    }
+
     unlock() {
       this.init();
       if (this.ctx && this.ctx.state === 'suspended') {
@@ -47,7 +59,7 @@
     }
 
     playTone(freq, duration, opts = {}) {
-      if (this.muted) return;
+      if (this.paused || this.muted) return;
       this.unlock();
       if (!this.ctx || !this.masterGain) return;
 
@@ -86,7 +98,7 @@
     }
 
     playNoise(duration, opts = {}) {
-      if (this.muted) return;
+      if (this.paused || this.muted) return;
       this.unlock();
       if (!this.ctx || !this.masterGain) return;
 
@@ -119,7 +131,7 @@
     }
 
     playSFX(type) {
-      if (this.muted) return;
+      if (this.paused || this.muted) return;
       this.unlock();
       if (!this.ctx) return;
 
@@ -321,7 +333,7 @@
 
       const tick = () => {
         if (!this.isPlayingBGM) return;
-        if (!this.muted && this.ctx && this.ctx.state === 'running') {
+        if (!this.paused && !this.muted && this.ctx && this.ctx.state === 'running') {
           const idx = this.bgmStep % 32;
           const seq = this.currentMode === 'lunartriad' ? triadMelody : lullabyMelody;
           const note = seq[idx];

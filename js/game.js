@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.1》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.0.2》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
@@ -1345,7 +1345,7 @@
       this.sound.playSFX('domain_cast');
       this.spawnBurst(p.x, p.y, '#7dd3fc', 26, 220);
       st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: radiusPx + 40, speed: 680, color: '#38bdf8' });
-      // 极星辉域展开时将范围内月灵震飞并强制进入放弃摇摆姿态
+      // 极星辉域展开时将范围内月灵引导至避让状态
       if (st.moonSpirits) {
         for (const sp of st.moonSpirits) {
           if (sp.state === 'patrol' || sp.state === 'chase') {
@@ -2225,17 +2225,24 @@
       if (!sp || sp.state === 'wobble' || sp.state === 'vanish') return;
       const dx = sp.x - fromX;
       const dy = sp.y - fromY;
-      const len = Math.hypot(dx, dy) || 1;
+      // 沿行进方向的法线错身，选月灵所在的一侧，避免横穿玩家。
+      const p = this.state.player;
+      const moving = Math.hypot(p.vx, p.vy) > 4;
+      const fx = moving ? p.vx : (p.facingX || 0);
+      const fy = moving ? p.vy : (p.facingY || 0);
+      const len = Math.hypot(fx, fy);
+      const sideX = len ? -fy / len : 1;
+      const sideY = len ? fx / len : 0;
+      const speed = dx * sideX + dy * sideY < 0 ? -60 : 60;
       sp.state = 'wobble';
       sp.repelled = true;
       sp.stateTimer = 2.6;
       sp.bubbleTimer = 0.08;
       sp.vx = 0;
       sp.vy = 0;
-      sp.bounceVx = (dx / len) * 260;
-      sp.bounceVy = (dy / len) * 260;
-      this.state.interferenceWaves.push({ x: sp.x, y: sp.y, r: 10, maxR: 78, speed: 240, color: '#e0f2fe' });
-      this.spawnBurst(sp.x, sp.y, '#e0f2fe', 8, 90);
+      sp.bounceVx = sideX * speed;
+      sp.bounceVy = sideY * speed;
+      this.spawnBurst(sp.x, sp.y, '#e0f2fe', 3, 22);
     }
 
     enterSpiritVanish(sp) {
@@ -2291,7 +2298,7 @@
         if (!Number.isFinite(sp.patrolSpeed)) sp.patrolSpeed = isLuon ? 1.65 : 1.90;
         if (!Number.isFinite(sp.patrolRadius)) sp.patrolRadius = (sp.detectRadius || (isLuon ? 108 : 90)) * 0.66;
 
-        // 极星辉域覆盖时将巡游/追击中的月灵震飞切入放弃摇摆状态
+        // 极星辉域覆盖时将巡游/追击中的月灵引导至避让状态
         if (st.polarDomain && (sp.state === 'patrol' || sp.state === 'chase')) {
           if (Math.hypot(sp.x - st.polarDomain.x, sp.y - st.polarDomain.y) <= st.polarDomain.radius) {
             this.knockSpiritIntoWobble(sp, st.polarDomain.x, st.polarDomain.y);
@@ -2381,7 +2388,7 @@
             }
           }
 
-          // 接触判定（只减速不扣血；冲刺无敌帧直接穿过；悬浮机关直接震飞；1s 免疫期内照常追击不减速不弹开）
+          // 接触判定（只减速不扣血；冲刺无敌帧直接穿过；骑乘时侧向避让；1s 免疫期内照常追击）
           const hitDist = p.radius + sp.radius + 2;
           if (rawDist <= hitDist && !p.dashActive) {
             if (p.benchTimer > 0) {
@@ -2403,14 +2410,11 @@
               sp.hitX = p.x;
               sp.hitY = p.y;
               sp.state = 'bounce';
-              sp.stateTimer = 1.2;
-              // 轻快弹开约 2.5m (75px)
-              sp.bounceVx = awayX * 290;
-              sp.bounceVy = awayY * 290;
-              sp.vx = sp.bounceVx;
-              sp.vy = sp.bounceVy;
-              st.interferenceWaves.push({ x: sp.x, y: sp.y, r: 8, maxR: 76, speed: 240, color: '#7dd3fc' });
-              this.spawnBurst(sp.x, sp.y, '#bae6fd', 10, 95);
+              sp.touchDuration = 0.75;
+              sp.stateTimer = sp.touchDuration;
+              sp.bounceVx = awayX * 48;
+              sp.bounceVy = awayY * 48;
+              sp.vx = sp.vy = 0;
               if (st.spiritRemarkCooldown <= 0) {
                 st.spiritRemarkCooldown = 10.0;
                 this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneSpiritBump), 2.4);
@@ -2431,7 +2435,7 @@
           if (Math.hypot(sp.bounceVx || 0, sp.bounceVy || 0) > 4) {
             sp.x += sp.bounceVx * dt;
             sp.y += sp.bounceVy * dt;
-            const decay = Math.exp(-5.0 * dt);
+            const decay = Math.exp(-6.5 * dt);
             sp.bounceVx *= decay;
             sp.bounceVy *= decay;
             this.resolveArenaAndObstacles(sp);
@@ -2450,18 +2454,18 @@
               maxLife: 0.65
             });
           }
-          if (sp.stateTimer <= 0) {
+          if (sp.stateTimer <= 1e-9) {
             this.enterSpiritVanish(sp);
           }
         } else if (sp.state === 'bounce') {
           sp.stateTimer -= dt;
           sp.x += (sp.bounceVx || 0) * dt;
           sp.y += (sp.bounceVy || 0) * dt;
-          const decay = Math.exp(-3.9 * dt);
+          const decay = Math.exp(-7.5 * dt);
           sp.bounceVx = (sp.bounceVx || 0) * decay;
           sp.bounceVy = (sp.bounceVy || 0) * decay;
           this.resolveArenaAndObstacles(sp);
-          if (sp.stateTimer <= 0) {
+          if (sp.stateTimer <= 1e-9) {
             this.enterSpiritVanish(sp);
           }
         } else if (sp.state === 'vanish') {

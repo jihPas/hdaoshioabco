@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.1》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.0.2》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -2776,10 +2776,11 @@
         } else if (sp.state === 'wobble') {
           // 停止追击放弃：明显歪头大幅左右摇摆 + Q 弹挤压 + 相位滞后甩耳 + 感应圈消失
           h.detectRing.position.set(0, 0.055, 0);
-          const wt = t * 7.5 + phase;
-          const sway = Math.sin(wt) * 0.36;
-          const earLag = Math.sin(wt - 0.85) * 0.30;
-          const sq = Math.sin(wt * 2.0) * 0.12;
+          const strength = sp.repelled ? 0.45 : 1;
+          const wt = sp.repelled ? (2.6 - sp.stateTimer) * 4.6 : t * 7.5 + phase;
+          const sway = Math.sin(wt) * 0.36 * strength;
+          const earLag = Math.sin(wt - 0.85) * 0.30 * strength;
+          const sq = Math.sin(wt * 2.0) * 0.12 * strength;
           h.bodyGroup.position.y = h.baseHoverY + Math.abs(Math.sin(wt)) * 0.11;
           h.bodyGroup.rotation.x = 0.08;
           h.bodyGroup.rotation.z = sway;
@@ -2796,15 +2797,18 @@
           emissiveMult = 0.92;
         } else if (sp.state === 'bounce') {
           h.detectRing.position.set(0, 0.055, 0);
-          const bt = Math.max(0, Math.min(1, (1.2 - (sp.stateTimer || 0)) / 1.2));
-          const damp = Math.exp(-bt * 4.5);
-          const boing = Math.sin(bt * 24.0) * 0.24 * damp;
-          h.bodyGroup.position.y = h.baseHoverY + Math.sin(bt * Math.PI) * 1.13;
-          h.bodyGroup.rotation.x = -0.18 * damp;
-          h.bodyGroup.rotation.z = Math.sin(bt * 16.0) * 0.52 * damp;
-          h.bodyGroup.scale.set(1.0 + boing, 1.0 - boing, 1.0 + boing * 0.4);
-          h.leftEar.rotation.z = -h.baseEarSplay - 0.24 * damp;
-          h.rightEar.rotation.z = h.baseEarSplay + 0.24 * damp;
+          const bt = Math.max(0, Math.min(1, 1 - sp.stateTimer / sp.touchDuration));
+          const lift = Math.sin(bt * Math.PI);
+          const tilt = Math.sin(bt * Math.PI * 2) * 0.08;
+          h.bodyGroup.position.y = h.baseHoverY + lift * 0.18;
+          h.bodyGroup.rotation.x = lift * 0.04;
+          h.bodyGroup.rotation.z = tilt;
+          h.bodyGroup.scale.setScalar(1);
+          h.headGroup.rotation.z = tilt * 0.5;
+          h.topEars.rotation.z = -tilt;
+          h.leftEar.rotation.x = h.rightEar.rotation.x = 0;
+          h.leftEar.rotation.z = -h.baseEarSplay - lift * 0.06;
+          h.rightEar.rotation.z = h.baseEarSplay + lift * 0.06;
           ringScale = zoneRadiusUnits * 0.42;
           ringOp = 0.0;
           fillOp = 0.0;
@@ -3245,19 +3249,18 @@
           label(pt,'追逐 '+Math.ceil(seconds-1e-9)+'s',seconds<=2?'#ffbc95':'#d9f9ff');
         } else if(sp.state==='bounce') {
           const hit=this.getActorScreenPos(sp.hitX,sp.hitY,1.3);
-          const age=1.2-sp.stateTimer;
+          const age=sp.touchDuration-sp.stateTimer;
           if(age<.55) {
             ctx.save();
-            ctx.globalAlpha=1-age/.55;
-            ctx.strokeStyle='#ffdf91';
+            ctx.globalAlpha=.72*(1-age/.55);
+            ctx.strokeStyle=sp.kind==='luonnotar'?'#ffdeef':'#bef3ff';
             ctx.beginPath();
-            ctx.arc(hit.x,hit.y,8+age*90,0,Math.PI*2);
+            ctx.arc(hit.x,hit.y,10+age*24,0,Math.PI*2);
             ctx.stroke();
             ctx.restore();
           }
-          label(pt,'弹开','#ffe9ac');
         } else if(sp.state==='wobble' && sp.stateTimer>1.4) {
-          label(pt,sp.repelled ? '震飞' : '追逐结束','#d9f9ff');
+          label(pt,sp.repelled ? '避让' : '追逐结束','#d9f9ff');
         } else if(sp.state==='vanish') {
           const t=sp.vanishProgress;
           const c=this.getActorScreenPos(sp.x,sp.y,1.2+t);

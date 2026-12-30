@@ -1076,3 +1076,35 @@ body.is-touch-device:has(#mobile-controls:not(.hidden)) .version-watermark {
   background: #08122be6; color: #daf6ff; padding: 6px 12px; border-radius: 8px;
   font: 12px/1.5 monospace; z-index: 9999; pointer-events: none; width: max-content; max-width: 92vw;
 }
+
+.garden-tools, #garden-view > div {
+  display:flex; gap:8px; align-items:center; color:#daf4ff;
+  pointer-events:auto; font-size:12px; text-shadow:0 1px 4px #061336;
+}
+.garden-tools { position:absolute; left:18px; top: max(18px,env(safe-area-inset-top)); }
+.garden-tools button,.garden-tools select,#garden-view button {
+  border:1px solid #a9dbff70; border-radius:22px; background:#101e42da;
+  color:#e4f6ff; padding:9px 14px; font:inherit; cursor:pointer;
+}
+.garden-tools button:hover,#garden-view button:hover { background:#2d5180; }
+#garden-view { position:fixed; inset:0; z-index:42; touch-action:none; cursor:grab; }
+#garden-view:active {cursor:grabbing;}
+#garden-close { position:absolute; left:20px; top:max(18px,env(safe-area-inset-top)); }
+#garden-view > div { position:absolute; bottom:max(18px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); white-space:nowrap; }
+@media(max-width:850px) {
+  .garden-tools { position:static; order:1; }
+  .title-dock {order:2;}
+  .garden-tools button,.garden-tools select { padding:6px 10px; }
+}
+
+body:has(#garden-view:not(.hidden)) :is(#top-controls,.model-status-pill,#version-watermark),
+body:has(#screen-title:not(.hidden)) :is(.model-status-pill.ready,#btn-zoom-toggle) { display:none; }
+body:has(#screen-title:not(.hidden)) .model-status-pill { top:19%; pointer-events:none; }
+@media(min-width:851px) and (max-height:700px) {
+  .dock-head,.title-ornament {display:none;}
+  .title-dock-screen {padding-top:12px;}
+  .game-title {font-size:26px;}
+}
+@media(max-width:850px) and (orientation:landscape) {
+  .garden-tools { position:absolute; top:8px; left:8px; }
+}

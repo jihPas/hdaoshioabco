@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v4.1.4》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.0》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -187,48 +187,18 @@
     ctx.arc(0, 0, 265, 0, Math.PI * 2);
     ctx.fill();
 
-    // 银白月相石庭同心纹路
-    [320, 272, 200, 118].forEach((r, idx) => {
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.strokeStyle = idx % 2 === 0 ? 'rgba(226, 238, 255, 0.30)' : 'rgba(165, 180, 252, 0.18)';
-      ctx.lineWidth = idx === 0 ? 3.8 : 1.8;
-      ctx.stroke();
-    });
-
-    // 八方银月花纹与月相圆点
-    for (let i = 0; i < 8; i++) {
-      const ang = (i * Math.PI) / 4;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(ang) * 118, Math.sin(ang) * 118);
-      ctx.lineTo(Math.cos(ang) * 320, Math.sin(ang) * 320);
-      ctx.strokeStyle = 'rgba(219, 234, 254, 0.11)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-
-      const mx = Math.cos(ang) * 236;
-      const my = Math.sin(ang) * 236;
-      ctx.beginPath();
-      ctx.arc(mx, my, 10, 0, Math.PI * 2);
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(224, 242, 254, 0.22)' : 'rgba(196, 181, 253, 0.18)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    }
-
-    // 中心新月浮雕图案
-    ctx.beginPath();
-    ctx.arc(0, 0, 68, 0.25 * Math.PI, 1.75 * Math.PI);
-    ctx.arc(20, 0, 53, 1.65 * Math.PI, 0.35 * Math.PI, true);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(224, 242, 254, 0.15)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(240, 249, 255, 0.38)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
     ctx.restore();
 
+    // Broken banks of tiny blue leaves soften the edge of the stream.
+    for (let i=0;i<16000;i++) {
+      const y=(i*.618034%1)*c.height, x=(i*.41421356%1)*c.width;
+      const band=Math.sin(x*.016+y*.013)+Math.cos(x*.011-y*.026)+.38*Math.sin(y*.11);
+      if(band<.35) continue;
+      ctx.fillStyle=i%3===0?'rgba(141,216,255,.19)':'rgba(41,92,171,.28)';
+      ctx.beginPath();
+      ctx.ellipse(x,y,1.1,3.8,i%6,0,Math.PI*2);
+      ctx.fill();
+    }
     // 四周自然暗化晕影，无缝融入洞窟幽蓝岩地（彻底去除硬直矩形框）
     const edgeTop = ctx.createLinearGradient(0, 0, 0, 96);
     edgeTop.addColorStop(0, '#0d152d'); edgeTop.addColorStop(1, 'rgba(13,21,45,0)');
@@ -510,7 +480,7 @@
   }
 
   function createPrayerFlowerCupGeometry() {
-    // 柔和敞口祈月花铃轮廓（底部收细、花口外翻微卷，9 径向分段）
+    // 柔和敞口祈月花铃轮廓（底部收细、花口外翻微卷，五瓣卷边）
     const pts = [
       new THREE.Vector2(0.036, -0.13),
       new THREE.Vector2(0.082, -0.05),
@@ -519,7 +489,14 @@
       new THREE.Vector2(0.37, 0.142),
       new THREE.Vector2(0.405, 0.132)
     ];
-    const geo = new THREE.LatheGeometry(pts, 9);
+    const geo = new THREE.LatheGeometry(pts, 20);
+    const pos = geo.attributes.position;
+    for (let i=0; i<pos.count; i++) {
+      const x=pos.getX(i), z=pos.getZ(i), y=pos.getY(i);
+      const fold=Math.cos(5*Math.atan2(x,z)), tip=Math.min(1,Math.hypot(x,z)/0.405)**2;
+      const r=1+tip*(0.16*fold-0.09);
+      pos.setXYZ(i,x*r,y+tip*(0.074*fold+0.035),z*r);
+    }
     geo.computeVertexNormals();
     return geo;
   }
@@ -657,6 +634,7 @@
       this.tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
       this.tmpQuat = new THREE.Quaternion();
 
+      this.quality = this.isMobile ? 1 : 2;
       this.initThree();
       this.initLights();
       this.initArena();
@@ -667,6 +645,11 @@
       window.addEventListener('resize', () => this.resize());
       window.addEventListener('wheel', (e) => {
         if (e.ctrlKey) return;
+        if (this.gardenView) {
+          const v=this.gardenView;
+          v.distance=Math.max(13,Math.min(45,v.distance+Math.sign(e.deltaY)*2));
+          return;
+        }
         const delta = Math.sign(e.deltaY) * 0.1;
         this.targetZoom = Math.max(0.42, Math.min(1.48, this.targetZoom + delta));
       }, { passive: true });
@@ -753,6 +736,19 @@
       this.scene.add(this.domainLight);
     }
 
+    setQuality(level) {
+      this.quality = level;
+      this.updateFlowerBudget();
+      const cap=[1,1.5,2,2.5][level];
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,cap));
+      const shadow=this.dirLight.shadow, size=[512,1024,2048,2048][level];
+      if (shadow.mapSize.x !== size) {
+        if (shadow.map) shadow.map.dispose();
+        shadow.map=null;
+        shadow.mapSize.set(size,size);
+      }
+    }
+
     initArena() {
       const noOutline = { visible: false };
       const floorW = ARENA_W + 2.0; // 74.0
@@ -763,7 +759,7 @@
       floorTex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
       const topMat = new THREE.MeshStandardMaterial({
         map: floorTex,
-        color: 0xc2d1e8,
+        color: 0x5464ae,
         roughness: 0.88,
         metalness: 0.04
       });
@@ -798,8 +794,11 @@
           varying vec3 vWorldPos;
           void main() {
             float mask = texture2D(uMask, vUv).r;
-            if (mask < 0.02) discard;
             vec2 p = vWorldPos.xz;
+            // Keep the shore formula in sync with addFlowerCluster.
+            float bank = abs(p.x-3.8*sin(.31*p.y+.6)) - (2.35+.55*cos(p.y*.65));
+            float stream=1.-smoothstep(-.25,.35,bank);
+            if (mask < 0.02 && stream < 0.01) discard;
             // 沿西南->东北流向的轻柔水波纹与焦散微澜
             vec2 flow1 = p * 0.24 + vec2(-uTime * 0.22, uTime * 0.11);
             vec2 flow2 = p * 0.38 + vec2(uTime * 0.15, uTime * 0.18);
@@ -811,7 +810,14 @@
             vec3 causticCol = vec3(0.49, 0.83, 0.99);
             vec3 col = mix(deepCol, causticCol, caustic * 0.62 + shimmer * 0.22);
             float alpha = clamp((0.12 + caustic * 0.11 + shimmer * 0.05) * mask, 0.0, 0.28);
-            gl_FragColor = vec4(col, alpha);
+            float moon = exp(-abs(p.x + 0.8*sin(p.y*2.+uTime))*.35);
+            col += vec3(.22,.34,.5)*moon*(.22+.78*shimmer);
+            col += vec3(.14,.22,.32)*smoothstep(.1,.38,mask)*(1.-smoothstep(.38,.72,mask));
+            float ripple=sin(12.*p.y+2.*sin(p.x*1.6+uTime)+4.*w1+uTime);
+            float sparkle=smoothstep(.78,.99,ripple)*smoothstep(.48,.85,w2)*smoothstep(.26,.69,w1);
+            vec3 river=mix(vec3(.065,.18,.42),vec3(.22,.46,.82),.28*w1+.33*w2+.32*moon);
+            river+=vec3(.52,.73,1.)*(moon*.31*sparkle+.19*exp(-abs(bank+.18)*4.));
+            gl_FragColor = vec4(mix(col,river,stream), max(alpha*1.8,.84*stream));
           }
         `,
         transparent: true,
@@ -828,7 +834,7 @@
       const slabGeo = createOrganicRockGeometry(1, 1);
       const slabMat = new THREE.MeshStandardMaterial({
         vertexColors: true,
-        color: 0xd8e6ff,
+        color: 0x263d7b,
         roughness: 0.82,
         metalness: 0.08
       });
@@ -907,7 +913,7 @@
       }
       skirtGeo.computeVertexNormals();
       const skirtMat = new THREE.MeshStandardMaterial({
-        color: 0x151e3b,
+        color: 0x090f2e,
         roughness: 0.92,
         metalness: 0.04
       });
@@ -977,7 +983,7 @@
       this.flowerCupGeo = createPrayerFlowerCupGeometry();
       this.flowerCoreGeo = new THREE.SphereGeometry(0.072, 6, 5);
       this.flowerStemMat = new THREE.MeshStandardMaterial({ color: 0x3b608c, roughness: 0.72 });
-      this.flowerCoreMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff });
+      this.flowerCoreMat = new THREE.MeshBasicMaterial({ color: 0xa2fbff });
       this.flowerStemMat.userData.outlineParameters = noOutline;
       this.flowerCoreMat.userData.outlineParameters = noOutline;
       this.flowerBlueColor = new THREE.Color(0x38bdf8);
@@ -991,19 +997,21 @@
       this.trailCurRadius = 3.4;
 
       this.flowerPetalMat = new THREE.MeshStandardMaterial({
-        color: 0x7dd3fc,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 1.05,
+        color: 0x072c62,
+        emissive: 0x0259cf,
+        emissiveIntensity: 0.64,
         roughness: 0.3,
         side: THREE.DoubleSide
       });
       this.flowerPetalMat.userData.outlineParameters = noOutline;
+      this.breeze = {value:0};
       this.flowerPetalMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uBreeze = this.breeze;
         shader.uniforms.uTrail = { value: this.columbinaTrail };
         shader.uniforms.uWakeDiffuse = { value: new THREE.Color(0xa855f7) };
         shader.uniforms.uWakeEmissive = { value: new THREE.Color(0x9333ea) };
         shader.vertexShader =
-          'uniform vec4 uTrail[16];\nvarying float vWake;\n' +
+          'uniform float uBreeze; uniform vec4 uTrail[16];\nvarying float vWake;\n' +
           shader.vertexShader.replace(
             '#include <project_vertex>',
             `vec4 _localPos = vec4( transformed, 1.0 );
@@ -1032,6 +1040,7 @@
              vWake = _wake;
              float _rimLift = smoothstep(-0.12, 0.14, transformed.y);
              _worldBase.xz += _wakePush * (0.11 * _wake * _rimLift);
+             _worldBase.x += 0.044 * _rimLift * sin(uBreeze*1.7 + dot(_worldBase.xz,vec2(.78,.39)));
              _worldBase.y += 0.11 * _wake;
              vec4 mvPosition = viewMatrix * _worldBase;
              gl_Position = projectionMatrix * mvPosition;`
@@ -1048,7 +1057,7 @@
       };
       this.flowerPetalMat.customProgramCacheKey = () => 'silvermoon-prayer-flower-wake-v44';
 
-      this.maxFlowers = this.isMobile ? 700 : 1280;
+      this.maxFlowers = this.isMobile ? 1500 : 2850;
       this.flowerCount = 0;
       this.flowerDummy = new THREE.Object3D();
       this.flowerStemInst = new THREE.InstancedMesh(this.flowerStemGeo, this.flowerStemMat, this.maxFlowers);
@@ -1128,7 +1137,17 @@
         const nz = -22.2 - Math.cos(nx * 0.08) * 1.4;
         this.addFlowerCluster(nx, nz, this.isMobile ? 6 : 12, 2.8, 0.32, 0.68, 0.84, 1.28);
       }
-      this.commitFlowerInstances();
+      // Low drifts on either bank leave an open channel in the middle.
+      for (let i=0; i<40; i++) {
+        const z=-16+i*.84, side=i%2 ? 1 : -1;
+        const x=side*(7.9+3.4*Math.cos(i*.63))+Math.sin(z*.32)*3.5;
+        this.addFlowerCluster(x,z,this.isMobile?10:22,2.68,.16,.44,.52,.98);
+      }
+      // Bands of short flowers across the north bank; reserve slots for pillars.
+      for (let i=0; i<24; i++) {
+        this.addFlowerCluster(-23+i*2, -19+1.7*Math.cos(i*1.32), this.isMobile?12:23, 2.72, .21,.5,.64,1.08);
+      }
+      // Upload after the last clusters around the pillars in syncObstacles.
 
       // 4.5) 花毯柔光底晕（y = 0.06，零性能损耗模拟发光花海柔和溢光）
       const bloomTex = createFlowerBloomTexture();
@@ -1185,12 +1204,12 @@
       this.flowerGlowLight.position.set(0, 1.3, 0);
       this.scene.add(this.flowerGlowLight);
 
-      // 6) 北侧「珍珠贝母虹彩圣环」（移至 z = -24.5，放大 ~1.45×）
+      // 北岸圣环、月床和拱桥共用同一个局部坐标系。
       this.northArchGroup = new THREE.Group();
       this.northArchGroup.position.set(0, 0, -24.5);
 
-      const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.9, metalness: 0.06 });
-      const rockDarkMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x8fa4cc, roughness: 0.94, metalness: 0.04 });
+      const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x111c4b, roughness: 0.9, metalness: 0.06 });
+      const rockDarkMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x060d29, roughness: 0.94, metalness: 0.04 });
       rockMat.userData.outlineParameters = noOutline;
       rockDarkMat.userData.outlineParameters = noOutline;
 
@@ -1200,110 +1219,20 @@
       const innerRingMat = applyNacreFresnel(new THREE.MeshStandardMaterial({
         color: 0xe9d5ff, emissive: 0x818cf8, emissiveIntensity: 0.58, roughness: 0.24, metalness: 0.28
       }), 'silvermoon-nacre-inner');
-      const moonBedMat = applyNacreFresnel(new THREE.MeshStandardMaterial({
-        color: 0xf8fafc, emissive: 0xbae6fd, emissiveIntensity: 0.72, roughness: 0.2, metalness: 0.24
-      }), 'silvermoon-nacre-bed');
-
-      // 主贝母新月圣环 + 交错倾斜次新月环 + 细腻内新月环
-      this.grandMoonRing = new THREE.Mesh(
-        new THREE.TorusGeometry(9.0, 1.05, 20, 72),
-        pearlRingMat
-      );
-      this.grandMoonRing.position.set(0, 9.8, -2.0);
-      this.grandMoonRing.rotation.z = Math.PI * 0.8;
-
-      this.grandMoonInner = new THREE.Mesh(
-        new THREE.TorusGeometry(6.4, 0.56, 16, 60, Math.PI * 1.48),
-        innerRingMat
-      );
-      this.grandMoonInner.position.set(0, 9.8, -1.7);
-      this.grandMoonInner.rotation.set(0.26, -0.36, -0.42);
-
-      this.grandMoonThird = new THREE.Mesh(
-        new THREE.TorusGeometry(5.1, 0.26, 12, 48, Math.PI * 1.25),
-        pearlRingMat
-      );
-      this.grandMoonThird.position.set(0, 9.8, -1.5);
-      this.grandMoonThird.rotation.set(-0.32, 0.42, 0.65);
-
-      const moonCoreMat = new THREE.MeshStandardMaterial({
-        color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 1.05, roughness: 0.16
-      });
-      moonCoreMat.userData.outlineParameters = noOutline;
-      const moonCore = new THREE.Mesh(new THREE.SphereGeometry(3.85, 28, 22), moonCoreMat);
-      moonCore.position.set(0, 9.8, -2.0);
-
-      // 满月光球后方两层 Additive 径向渐变光晕面片
-      const moonHaloTex = createMoonHaloTexture();
-      const haloBackMat = new THREE.MeshBasicMaterial({
-        map: moonHaloTex, transparent: true, opacity: 0.62,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-      });
-      haloBackMat.userData.outlineParameters = noOutline;
-      const haloBack = new THREE.Mesh(new THREE.PlaneGeometry(25, 25), haloBackMat);
-      haloBack.position.set(0, 9.8, -2.6);
-
-      const haloInnerMat = new THREE.MeshBasicMaterial({
-        map: moonHaloTex, transparent: true, opacity: 0.42,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-      });
-      haloInnerMat.userData.outlineParameters = noOutline;
-      const haloInner = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 14.5), haloInnerMat);
-      haloInner.position.set(0, 9.8, -1.35);
-
-      // 底部柔和上翘的多瓣新月托座
-      const cradleMain = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.58, 12, 36, Math.PI), pearlRingMat);
-      cradleMain.position.set(0, 3.6, -1.5);
-      cradleMain.rotation.z = Math.PI;
-      const cradleLeft = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.34, 10, 28, Math.PI * 0.92), innerRingMat);
-      cradleLeft.position.set(-2.3, 3.8, -0.9);
-      cradleLeft.rotation.set(0.2, 0.25, Math.PI * 1.18);
-      const cradleRight = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.32, 10, 28, Math.PI * 0.9), innerRingMat);
-      cradleRight.position.set(2.4, 3.7, -1.0);
-      cradleRight.rotation.set(0.18, -0.22, Math.PI * 0.82);
-
-      // 完整保留：哥伦比娅的珍珠白小弯月床（“猫爬架”）
-      const moonBed = new THREE.Mesh(
-        new THREE.TorusGeometry(1.48, 0.22, 10, 28, Math.PI * 1.08),
-        moonBedMat
-      );
-      moonBed.position.set(2.35, 3.65, -0.35);
-      moonBed.rotation.z = Math.PI * 0.96;
-
-      this.northArchGroup.add(
-        haloBack, haloInner, this.grandMoonRing, this.grandMoonInner, this.grandMoonThird,
-        moonCore, cradleMain, cradleLeft, cradleRight, moonBed
-      );
-
-      // 7) 左侧天然弧形石拱桥 + 桥洞下双层小新月雕塑
       const bridgeGroup = new THREE.Group();
-      bridgeGroup.position.set(-25.5, 0, 9.2);
-      bridgeGroup.rotation.y = 0.28;
-      const hornGeo = createOrganicRockGeometry(1, 2);
-      const leftHornParts = [
-        [-4.8, 1.2, 0, 3.2, 2.2, 2.8, -0.28],
-        [-3.2, 3.0, 0, 2.6, 1.6, 2.2, -0.58],
-        [-1.3, 4.1, 0, 2.2, 1.1, 1.8, -0.95]
-      ];
-      const rightHornParts = [
-        [4.5, 1.1, 0.2, 2.9, 2.1, 2.6, 0.30],
-        [3.1, 2.8, 0.2, 2.3, 1.4, 2.0, 0.62],
-        [1.5, 3.8, 0.2, 1.9, 1.0, 1.6, 1.02]
-      ];
-      for (const [bx, by, bz, sx, sy, sz, rz] of leftHornParts.concat(rightHornParts)) {
-        const part = new THREE.Mesh(hornGeo, rockMat);
-        part.position.set(bx, by, bz);
-        part.scale.set(sx, sy, sz);
-        part.rotation.z = rz;
-        bridgeGroup.add(part);
+      bridgeGroup.position.set(-16.5, 0, 2.1);
+      bridgeGroup.rotation.y = 0.23;
+      const hornGeo = createOrganicRockGeometry(1, 5);
+      // Blend face normals towards the radial normal to soften the cliff facets.
+      const radial = new THREE.Vector3(), normal = new THREE.Vector3();
+      const rockNormals = hornGeo.attributes.normal;
+      for (let i=0; i<rockNormals.count; i++) {
+        radial.fromBufferAttribute(hornGeo.attributes.position,i).normalize();
+        normal.fromBufferAttribute(rockNormals,i).lerp(radial,.82).normalize();
+        rockNormals.setXYZ(i,normal.x,normal.y,normal.z);
       }
-      const archMoonOuter = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.22, 10, 28, Math.PI * 1.42), pearlRingMat);
-      archMoonOuter.position.set(0.1, 1.95, 0.35);
-      archMoonOuter.rotation.z = 0.92;
-      const archMoonInner = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.14, 8, 22, Math.PI * 1.35), innerRingMat);
-      archMoonInner.position.set(0.1, 1.95, 0.5);
-      archMoonInner.rotation.z = -1.2;
-      bridgeGroup.add(archMoonOuter, archMoonInner);
+      const basalt = new THREE.MeshStandardMaterial({color:0x142664,roughness:0.87});
+      this.animateGarden = buildSilverGarden(this.northArchGroup,bridgeGroup,basalt,createMoonHaloTexture());
       this.northArchGroup.add(bridgeGroup);
 
       // 8) 两侧高耸斜向洞窟岩壁群（包裹整个庭院背景）
@@ -1327,21 +1256,6 @@
         rock.scale.set(sx, sy, sz);
         rock.rotation.set(0.12, ry, rz);
         this.northArchGroup.add(rock);
-      }
-
-      // 9) 远景 4 处小型发光新月石雕剪影
-      const miniCrescentGeo = new THREE.TorusGeometry(1.45, 0.22, 8, 24, Math.PI * 1.45);
-      for (const [mx, my, mz, rz, sc] of [
-        [-16.8, 2.0, 1.6, 0.9, 1.0],
-        [15.8, 2.3, 0.8, -0.8, 1.08],
-        [-31.2, 2.8, -1.2, 0.65, 0.88],
-        [29.5, 3.0, -0.4, -0.95, 0.92]
-      ]) {
-        const mc = new THREE.Mesh(miniCrescentGeo, pearlRingMat);
-        mc.position.set(mx, my, mz);
-        mc.rotation.z = rz;
-        mc.scale.setScalar(sc);
-        this.northArchGroup.add(mc);
       }
 
       // 9.5) 东西两侧中景残破月石弧墙与低矮新月石拱（延续洞窟遗迹纵深）
@@ -1415,7 +1329,7 @@
       });
       vineMat.userData.outlineParameters = noOutline;
       this.hangingVines = [];
-      const vineCount = this.isMobile ? 16 : 22;
+      const vineCount = this.isMobile ? 10 : 14;
       const vineGeo = new THREE.PlaneGeometry(1, 1);
       vineGeo.translate(0, -0.5, 0); // 以顶部为旋转枢轴
       for (let i = 0; i < vineCount; i++) {
@@ -1425,7 +1339,7 @@
         const vz = 4.0 + Math.abs(Math.sin(angle)) * 18.0 - 2.0;
         // 中央圣环正前方留出开阔视野
         if (Math.abs(vx) < 9.5 && vz < 8.0) continue;
-        const vy = 15.8 + (i % 4) * 1.65;
+        const vy = 20.4 + (i % 4) * 1.65;
         const vw = 2.6 + (i % 3) * 0.82;
         const vh = 6.8 + (i % 5) * 1.45;
         const vg = new THREE.Group();
@@ -1481,7 +1395,8 @@
       }
       const starGeo = new THREE.BufferGeometry();
       starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-      const starMat = new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.36, transparent: true, opacity: 0.68 });
+      const lightDot=createMoonHaloTexture();
+      const starMat = new THREE.PointsMaterial({ map:lightDot, depthWrite:false, color: 0xbae6fd, size: 0.36, transparent: true, opacity: 0.68 });
       this.starField = new THREE.Points(starGeo, starMat);
       this.scene.add(this.starField);
 
@@ -1505,7 +1420,7 @@
       moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
       moteGeo.setAttribute('color', new THREE.BufferAttribute(moteCol, 3));
       const moteMat = new THREE.PointsMaterial({
-        size: 0.28, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false
+        map:lightDot, size: 0.32, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false
       });
       this.spiritMotes = new THREE.Points(moteGeo, moteMat);
       this.scene.add(this.spiritMotes);
@@ -1516,12 +1431,13 @@
       const d = this.flowerDummy;
       for (let i = 0; i < count; i++) {
         if (this.flowerCount >= this.maxFlowers) return;
-        const idx = this.flowerCount++;
         const ang = (i * 2.39996) + (cx * 0.37 + cz * 0.23);
         const rFrac = Math.sqrt((i + 0.5) / Math.max(1, count));
         const dist = minRadius + rFrac * Math.max(0.25, spread - minRadius);
         const px = cx + Math.cos(ang) * dist;
         const pz = cz + Math.sin(ang) * dist;
+        if (Math.abs(px-3.8*Math.sin(.31*pz+.6)) < 2.35+.55*Math.cos(pz*.65)) continue;
+        const idx = this.flowerCount++;
         const rand = (Math.sin(idx * 12.9898 + cx) * 43758.5453) % 1;
         const u = Math.abs(rand);
         const h = hMin + u * (hMax - hMin);
@@ -1552,12 +1468,25 @@
 
     commitFlowerInstances() {
       if (!this.flowerStemInst || !this.flowerCupInst || !this.flowerCoreInst) return;
-      this.flowerStemInst.count = this.flowerCount;
-      this.flowerCupInst.count = this.flowerCount;
-      this.flowerCoreInst.count = this.flowerCount;
-      this.flowerStemInst.instanceMatrix.needsUpdate = true;
-      this.flowerCupInst.instanceMatrix.needsUpdate = true;
-      this.flowerCoreInst.instanceMatrix.needsUpdate = true;
+      // Keep all three buffers aligned. Each density tier samples every bank.
+      const parts=[this.flowerStemInst,this.flowerCupInst,this.flowerCoreInst];
+      const order=[];
+      for (const offset of [0,4,2,6,1,5,3,7]) {
+        for(let i=offset; i<this.flowerCount; i+=8) order.push(i);
+      }
+      for (const part of parts) {
+        const attr=part.instanceMatrix, src=attr.array.slice();
+        order.forEach((id,i)=>attr.array.set(src.subarray(id*16,id*16+16),i*16));
+        attr.needsUpdate=true;
+      }
+      this.updateFlowerBudget();
+    }
+
+    updateFlowerBudget() {
+      const fraction=[.375,.75,1,1][this.quality];
+      for(const part of [this.flowerStemInst,this.flowerCupInst,this.flowerCoreInst]) {
+        part.count=Math.ceil(this.flowerCount*fraction);
+      }
     }
 
     syncObstacles(obstacles) {
@@ -2335,6 +2264,20 @@
         const rKneeWave = Math.sin(fPhase + Math.PI - 0.65);
         const sway = Math.sin(t * 1.8);
         const drift = Math.cos(t * 1.35);
+        if (mode==='rest') {
+          actor.modelWrap.position.y = MODEL_MANIFEST.columbina.yOffset;
+          this.setBoneEuler(actor,'上半身',.12+.018*sway,0,.04,a);
+          this.setBoneEuler(actor,'頭',.12,.09*drift,-.05,a);
+          for(const side of ['左','右']) {
+            const sign=side==='左' ? -1 : 1;
+            this.setBoneEuler(actor,side+'腕',-.28,0,.89*sign,a);
+            this.setBoneEuler(actor,side+'ひじ',0,-.45,0,a);
+            this.setLegEuler(actor,side,'足',-1.25,.04*sign,0,a);
+            this.setLegEuler(actor,side,'ひざ',1.11+.09*sign+.06*sway,0,0,a);
+            this.setLegEuler(actor,side,'足首',.35,0,0,a);
+          }
+          return;
+        }
         const floatTargetY = MODEL_MANIFEST.columbina.yOffset + Math.sin(t * 2.4) * 0.28;
         actor.modelWrap.position.y += (floatTargetY - actor.modelWrap.position.y) * posA;
 
@@ -3521,7 +3464,7 @@
         }
       }
       if (this.flowerPetalMat) {
-        this.flowerPetalMat.emissiveIntensity = 1.02 + Math.sin(this.time * 2.4) * 0.15;
+        this.flowerPetalMat.emissiveIntensity = 0.65 + Math.sin(this.time * 2.4) * 0.15;
       }
       if (this.starField) this.starField.rotation.y += dt * 0.01;
       if (this.hangingVines) {
@@ -3551,7 +3494,8 @@
       const p3 = worldTo3D(p.x, p.y);
       const sandActor = this.actors.sandrone;
       if (sandActor) {
-        sandActor.root.position.set(p3.x, 0, p3.z);
+        if (mode==='title') sandActor.root.position.set(-6.3,0,-8.6);
+        else sandActor.root.position.set(p3.x, 0, p3.z);
         const speedMag = Math.hypot(p.vx || 0, p.vy || 0);
         if (speedMag > 6) {
           const targetYaw = Math.atan2(p.vx, p.vy);
@@ -3617,9 +3561,11 @@
       // 更新追击者：哥伦比娅（睁眼模型）
       const c = state.columbina;
       const c3 = worldTo3D(c.x, c.y);
+      if (mode==='title') { c3.x=2.26; c3.z=-18.13; }
       const colActor = this.actors.columbina;
       if (colActor) {
-        colActor.root.position.set(c3.x, 0, c3.z);
+        colActor.root.position.set(c3.x, mode==='title' ? .78 : 0, c3.z);
+        colActor.baseRing.visible = mode!=='title';
         const targetYaw = Math.atan2(p3.x - c3.x, p3.z - c3.z);
         colActor.facingAngle = lerpAngle(colActor.facingAngle, targetYaw, 1 - Math.exp(-10 * dt));
         if (colActor.modelWrap) {
@@ -3632,7 +3578,12 @@
         this.columbinaLight.position.set(c3.x, 2.5, c3.z);
 
         // 驱动「哥伦比娅电光紫月矩力花海轨迹」16 槽轻量环形队列（仅祈月花变紫，停留约 1.8s）
-        if (this.columbinaTrail) {
+        if (mode === 'title' && this.trailSampleTimer !== -1) {
+          for (const point of this.columbinaTrail) point.z=99;
+          this.trailSampleTimer=-1;
+          this.trailLastX=9999;
+        }
+        if (this.columbinaTrail && mode !== 'title') {
           for (let i = 0; i < this.columbinaTrail.length; i++) {
             if (this.columbinaTrail[i].z < 10.0) {
               this.columbinaTrail[i].z += dt;
@@ -3642,7 +3593,7 @@
           this.trailCurRadius += (targetWakeR - this.trailCurRadius) * (1 - Math.exp(-6.0 * dt));
           this.trailSampleTimer += dt;
           const movedDist = Math.hypot(c3.x - this.trailLastX, c3.z - this.trailLastZ);
-          const sampleInterval = mode === 'title' ? 0.38 : 0.09;
+          const sampleInterval = 0.09;
           if (this.trailSampleTimer >= sampleInterval || movedDist >= 0.85) {
             this.columbinaTrail[this.trailWriteIdx].set(c3.x, c3.z, 0.0, this.trailCurRadius);
             this.trailWriteIdx = (this.trailWriteIdx + 1) % 16;
@@ -3653,7 +3604,7 @@
         }
         const cSpeed = Math.hypot(c.vx || 0, c.vy || 0);
         this.applyProceduralPose(
-          colActor, 'float',
+          colActor, mode==='title' ? 'rest' : 'float',
           Math.min(1, cSpeed / 240),
           this.time * 2.5,
           false,
@@ -3739,18 +3690,20 @@
 
       // 45° 斜俯视角跟随摄像机（基于真实 dt 的指数阻尼 + 0.82 大场地跟随 + 动态阴影追踪）
       if (mode === 'title') {
-        const orbit = Math.sin(this.time * 0.24) * 6.5;
-        const camDamp = 1 - Math.exp(-5.0 * dt);
-        this.tmpVec3.set(0, 1.5, -1.5);
-        this.tmpVec3B.set(orbit, 13.0 * this.zoom, 21.5 * this.zoom);
-        this.camLook.lerp(this.tmpVec3, camDamp);
-        this.camera.position.lerp(this.tmpVec3B, camDamp);
+        const view = this.gardenView;
+        const yaw = view ? view.yaw : .095 + Math.sin(this.time*.12)*.028;
+        const angle = view ? view.angle : .025;
+        const dist = view ? view.distance : Math.min(51,47*this.zoom);
+        const center = view || this.camera.aspect<1 ? 0 : -3.4;
+        this.camLook.set(center,view ? 5.6 : 4.35,-24);
+        this.camera.position.set(center+dist*Math.sin(yaw)*Math.cos(angle),
+          this.camLook.y+dist*Math.sin(angle),-24+dist*Math.cos(yaw)*Math.cos(angle));
       } else {
         const maxFocusX = ARENA_W * 0.5 - 6.0;
         const maxFocusZ = ARENA_H * 0.5 - 4.0;
         const focusX = Math.max(-maxFocusX, Math.min(maxFocusX, p3.x * 0.82));
         const focusZ = Math.max(-maxFocusZ, Math.min(maxFocusZ, p3.z * 0.82));
-        const camDamp = 1 - Math.exp(-7.5 * dt);
+        const camDamp = 1 - Math.exp(-13 * dt);
         this.tmpVec3.set(focusX, 0.9, focusZ);
         this.tmpVec3B.set(focusX, 23.5 * this.zoom, focusZ + 22.5 * this.zoom);
         this.camLook.lerp(this.tmpVec3, camDamp);
@@ -3767,7 +3720,12 @@
       }
 
       // 冲刺起手相机 FOV 拉伸（36 -> 42.0，匹配 test.html 爆发感）
-      const targetFov = p.dashActive ? this.dashFov : this.baseFov;
+      const targetFov = mode === 'title' ? Math.min(82,Math.max(46,52/this.camera.aspect))
+        : p.dashActive ? this.dashFov : this.baseFov;
+      if (mode === 'title' && this.camera.fov !== targetFov) {
+        this.camera.fov=targetFov;
+        this.camera.updateProjectionMatrix();
+      }
       const fovK = p.dashActive ? 16 : 10;
       const nextFov = this.camera.fov + (targetFov - this.camera.fov) * (1 - Math.exp(-fovK * dt));
       if (Math.abs(nextFov - this.camera.fov) > 0.005) {
@@ -3783,20 +3741,21 @@
       }
       this.camera.lookAt(this.camLook);
 
-      if (this.grandMoonRing) {
-        this.grandMoonRing.rotation.z = Math.PI * 0.8 + Math.sin(this.time * 0.35) * 0.06;
-        this.grandMoonInner.rotation.y += dt * 0.45;
+      for (const h of this.spiritMeshes.values()) h.detectRing.visible = mode !== 'title';
+      this.pickupGroup.visible = mode !== 'title';
+      this.breeze.value = this.time;
+      this.animateGarden(this.time);
+      this.scene.fog.density=mode==='title' ? .016 : .0068;
+      if (this.clockworkPillars) {
+        for (const pillar of this.clockworkPillars) pillar.group.visible = mode !== 'title';
       }
-      if (this.grandMoonThird) {
-        this.grandMoonThird.rotation.y -= dt * 0.32;
-      }
-
-      if (this.effect) {
+      if (this.effect && this.quality >= 2 && mode !== 'title') {
         this.effect.render(this.scene, this.camera);
       } else {
         this.renderer.render(this.scene, this.camera);
       }
-      this.renderOverlay2D(state, mode);
+      if (mode === 'title') this.overlayCtx?.clearRect(0,0,this.width,this.height);
+      else this.renderOverlay2D(state, mode);
     }
   }
 

@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v4.1.4》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.0》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
@@ -340,6 +340,7 @@
         });
       });
 
+      this.bindGardenControls();
       this.dom.btnZoomToggle.addEventListener('click', () => {
         this.closeShowcase = !this.closeShowcase;
         this.renderer.targetZoom = this.closeShowcase ? 0.5 : 1.0;
@@ -807,7 +808,71 @@
       if (!show) this.resetJoystick();
     }
 
+    bindGardenControls() {
+      const view = document.getElementById('garden-view');
+      const renderer = this.renderer;
+      document.getElementById('garden-open').onclick = () => {
+        renderer.gardenView = { yaw:0, angle:0.06, distance:39 };
+        this.dom.screenTitle.classList.add('hidden');
+        view.classList.remove('hidden');
+      };
+      document.getElementById('garden-close').onclick = () => {
+        renderer.gardenView = null;
+        view.classList.add('hidden');
+        this.dom.screenTitle.classList.remove('hidden');
+      };
+      for (const [id,step] of [['near',-3],['far',3]]) {
+        document.getElementById('garden-'+id).onclick = () => {
+          const v=renderer.gardenView;
+          v.distance=Math.max(13,Math.min(45,v.distance+step));
+        };
+      }
+      let x,y;
+      view.onpointerdown = e => {
+        if(e.target.closest('button')) return;
+        view.setPointerCapture(e.pointerId);
+        x=e.clientX; y=e.clientY;
+      };
+      view.onpointermove = e => {
+        if(!view.hasPointerCapture(e.pointerId)) return;
+        const v=renderer.gardenView;
+        if (!v) return;
+        v.yaw=Math.max(-.93,Math.min(.93,v.yaw-(e.clientX-x)*.005));
+        v.angle=Math.max(-.08,Math.min(1.16,v.angle+(e.clientY-y)*.005));
+        x=e.clientX; y=e.clientY;
+      };
+      const select=document.getElementById('garden-quality');
+      this.autoQuality=true;
+      select.onchange=()=>{
+        this.autoQuality=select.value==='auto';
+        renderer.setQuality(this.autoQuality ? (renderer.isMobile?1:2) : Number(select.value));
+        try { localStorage.setItem('oc_garden_quality_v5',select.value); } catch {}
+      };
+      try {
+        const saved=localStorage.getItem('oc_garden_quality_v5');
+        if (['0','1','2','3'].includes(saved)) {select.value=saved; select.onchange();}
+      } catch {}
+    }
+
+    sampleQuality(now) {
+      if (!this.autoQuality || now<this.qualityStart) return;
+      this.qualityFrames++;
+      const elapsed=now-this.qualityStart;
+      if (elapsed<3000) return;
+      const fps=this.qualityFrames*1000/elapsed;
+      const current=this.renderer.quality;
+      const max=this.renderer.isMobile?1:2;
+      const next=fps<33 ? Math.max(0,current-1) : fps>55 ? Math.min(max,current+1) : current;
+      if (next!==current) this.renderer.setQuality(next);
+      this.qualityStart=now+(current===next ? 0 : 12000);
+      this.qualityFrames=0;
+    }
+
     handleKeyDown(e) {
+      if (this.renderer.gardenView) {
+        if(e.code==='Escape') document.getElementById('garden-close').click();
+        return;
+      }
       const code = e.code;
       if (code === 'F3') {
         e.preventDefault();
@@ -1157,6 +1222,8 @@
     resetClock() {
       this.lastFrameTime = performance.now();
       this.accumulator = 0;
+      this.qualityStart=this.lastFrameTime+4500;
+      this.qualityFrames=0;
       this.statsSince = this.lastFrameTime;
       this.statsFrames = 0;
       this.frameBudget = 0;
@@ -1184,6 +1251,7 @@
       this.lastFrameTime = now;
       const dt = Math.min(0.1, elapsed / 1000);
       if (this.mode === 'playing') {
+        this.sampleQuality(now);
         const step = 1/60;
         this.accumulator = Math.min(6*step, this.accumulator + dt);
         while (this.accumulator + 1e-10 >= step && this.mode === 'playing') {

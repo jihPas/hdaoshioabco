@@ -6,9 +6,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>发条与银月之庭 v5.0.5（3D 俯视角 · 幻境重塑）</title>
-  <link rel="icon" type="image/png" href="assets/sandrone_avatar.png?v=5.0.5" />
-  <link rel="stylesheet" href="css/style.css?v=5.0.5" />
+  <title>发条与银月之庭 v5.1（3D 俯视角 · 幻境重塑）</title>
+  <link rel="icon" type="image/png" href="assets/sandrone_avatar.png?v=5.1" />
+  <link rel="stylesheet" href="css/style.css?v=5.1" />
 </head>
 <body>
   <div id="app">
@@ -89,7 +89,7 @@
     <div id="hud" class="hidden">
       <div class="hud-panel hud-left">
         <div class="char-header">
-          <img class="hud-avatar player-avatar" src="assets/sandrone_avatar.png?v=5.0.5" alt="桑多涅" />
+          <img class="hud-avatar player-avatar" src="assets/sandrone_avatar.png?v=5.1" alt="桑多涅" />
           <div>
             <div class="char-name">桑多涅 <span class="elem-pill elem-cryo">3D PMX</span></div>
             <div class="char-sub">奇械发条耐久</div>
@@ -144,7 +144,7 @@
             <div class="char-name columbina-text"><span class="elem-pill elem-hydro">睁眼 PMX</span> 哥伦比娅</div>
             <div id="hud-pursuer-state" class="char-sub">浮空追猎中</div>
           </div>
-          <img class="hud-avatar columbina-avatar" src="assets/columbina_avatar.png?v=5.0.5" alt="哥伦比娅" />
+          <img class="hud-avatar columbina-avatar" src="assets/columbina_avatar.png?v=5.1" alt="哥伦比娅" />
         </div>
         <div class="distance-row">
           <span>追击距离</span>
@@ -163,9 +163,9 @@
       <div class="debuff-info">
         <div class="debuff-title-row">
           <span id="debuff-title">引力干涉 · 月感电</span>
-          <span id="debuff-remain">5.0s</span>
+          <span id="debuff-remain">6.0s</span>
         </div>
-        <div id="debuff-desc" class="debuff-desc">移动速度降低 22%！</div>
+        <div id="debuff-desc" class="debuff-desc">移速 -10%。15 米月雷落下时冲刺！命中减速 28%，持续 2.2 秒。</div>
         <div class="bar-track debuff-track">
           <div id="debuff-bar" class="bar-fill" style="width: 100%;"></div>
         </div>
@@ -193,7 +193,7 @@
         </select>
       </nav>
       <header class="title-hero">
-        <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v5.0.5 银月之庭 · 幻境重塑</span></div>
+        <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v5.1 银月之庭 · 幻境重塑</span></div>
         <h1 class="game-title">银月之庭 · 3D 追逐战</h1>
         <div class="title-ornament" aria-hidden="true">
           <span class="orn-line left"></span>
@@ -205,9 +205,9 @@
       <div class="title-dock">
         <div class="dock-head">
           <div class="duo-chips">
-            <span class="duo-chip"><img src="assets/sandrone_avatar.png?v=5.0.5" alt="桑多涅" /> 桑多涅（奔跑动画）</span>
+            <span class="duo-chip"><img src="assets/sandrone_avatar.png?v=5.1" alt="桑多涅" /> 桑多涅（奔跑动画）</span>
             <span class="vs-text">VS</span>
-            <span class="duo-chip boss"><img src="assets/columbina_avatar.png?v=5.0.5" alt="哥伦比娅" /> 哥伦比娅（睁眼悬浮）</span>
+            <span class="duo-chip boss"><img src="assets/columbina_avatar.png?v=5.1" alt="哥伦比娅" /> 哥伦比娅（睁眼悬浮）</span>
           </div>
         </div>
 
@@ -405,11 +405,11 @@
     <div id="screen-gameover" class="overlay-screen hidden">
       <div class="modal-card gameover-card">
         <div class="gameover-avatars">
-          <img id="go-sticker" class="go-sticker" src="assets/gameover_caught.png?v=5.0.5" alt="被哥伦比娅追上了" />
+          <img id="go-sticker" class="go-sticker" src="assets/gameover_caught.png?v=5.1" alt="被哥伦比娅追上了" />
         </div>
         <div class="title-eyebrow">CAUGHT BY THE DAMSELETTE</div>
         <h2 class="modal-heading">被哥伦比娅追上了！</h2>
-        <p class="go-quote">“终于停下来了。你的呼吸好乱……那我唱慢一点，等你缓过来吧。”</p>
+        <p class="go-quote">“追到了。……果然，待在桑多涅身边才最让人安心。”</p>
         <div id="go-rank-badge" class="rank-badge">称号：工坊逃逸学徒</div>
         <div class="stats-grid">
           <div class="stat-item">
@@ -437,7 +437,7 @@
     </div>
   </div>
 
-  <div id="version-watermark" class="version-watermark" aria-hidden="true">v5.0.5</div>
+  <div id="version-watermark" class="version-watermark" aria-hidden="true">v5.1</div>
 
   <!-- 离线 Three.js r147 + MMDLoader + MMDToonShader + OutlineEffect -->
   <script src="js/vendor/three.min.js"></script>
@@ -446,10 +446,10 @@
   <script src="js/vendor/MMDLoader.js"></script>
   <script src="js/vendor/OutlineEffect.js"></script>
   <!-- 游戏核心脚本 -->
-  <script src="js/audio.js?v=5.0.5"></script>
-  <script src="js/garden.js?v=5.0.5"></script>
-  <script src="js/tea.js?v=5.0.5"></script>
-  <script src="js/renderer3d.js?v=5.0.5"></script>
-  <script src="js/game.js?v=5.0.5"></script>
+  <script src="js/audio.js?v=5.1"></script>
+  <script src="js/garden.js?v=5.1"></script>
+  <script src="js/tea.js?v=5.1"></script>
+  <script src="js/renderer3d.js?v=5.1"></script>
+  <script src="js/game.js?v=5.1"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 /**
- * 《发条与银月之庭 v5.0.5》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.1》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
- * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
+ * 三月重临传送门与月雷、月见草露、月笼谐奏。
  */
 (function () {
   'use strict';
@@ -42,7 +42,7 @@
       modelKey: 'sandrone',
       name: '桑多涅',
       title: '「木偶」· 奇械师',
-      avatar: 'assets/sandrone_avatar.png?v=5.0.5',
+      avatar: 'assets/sandrone_avatar.png?v=5.1',
       enabled: true,
       speedMult: 1.0,
       dashCooldown: 2.2,
@@ -67,47 +67,53 @@
   const BENCH_SPAWN_INTERVAL = 22.0; // 或每存活 22 秒刷新 1 次
   const DIALOGUE_POOLS = {
     sandroneStart: [
-      '站住，离我远点——我可没答应今天要听你唱歌。',
-      '你这家伙到底是装傻还是故意的……总之先拉开距离再说！',
-      '茶会是私人时间，别用那种理所当然的眼神飘过来啊！'
+      '不可理喻！！你到底懂不懂什么叫社交距离和隐私感啊？！',
+      '今天是我的私人下午茶时间——别莫名其妙就跟在身后啊！',
+      '哥·伦·比·娅！你再毫无顾忌地飘过来，下次可真不给你留茶点了！'
     ],
     sandroneHit: [
-      '别突然凑这么近！普隆尼亚，快把她挡开！',
-      '手拿开！你绝对是故意贴着我裙摆追上来的吧？！',
-      '啧……说话就说话，凑到耳边哼什么哼！'
+      '离我远点！别一被说两句就露出那种委屈表情啊！',
+      '法洁欧，快挡住她！',
+      '啧……怎么又发出那种呜咽声？这不真显得我在欺负你了吗？！'
     ],
     sandroneDomain: [
-      '极星辉域展开——给我老实待在三步之外！',
-      '既然听不懂拒绝，就先在这里安静两秒！'
+      '极星辉域展开——给我乖乖站在圈外反省三秒！',
+      '先在外面待着！……不许露出那种快哭了的表情，搞得像我欺负你一样！'
     ],
     sandroneBench: [
-      '不是「飞天小板凳」！是茶会用战术突击悬浮机关……别用那种眼神盯着看！'
+      '不是「飞天小板凳」！是茶会用战术突击悬浮机关……别歪着头盯我！',
+      '茶会用战术突击悬浮机关，符合淑女气度的移动工具！'
     ],
     sandroneSpiritBump: [
-      '别往我裙摆上粘啊，你们这群小发光球！',
-      '走开走开！连月灵都帮着她拦我是吧？！'
+      '别往我裙角上蹭啊！你们几个怎么跟她一个德行，全是软绵绵缠人的家伙！',
+      '好了好了别围着转了……真是的，连月灵都学会装可怜拦路了是吧？',
+      '你们怎么也跟她一样，完全不懂什么叫社交距离啊？！'
     ],
     columbinaPortal: [
+      '桑多涅、桑多涅，等等我呀。',
       '这边比较近。走这里的话，应该不会让你等太久。',
-      '你跑得很快呢……但我记得，你平时明明不太喜欢运动的。',
-      '只是想唱给你听而已，为什么要绕那么远的路？'
+      '一直躲着我，桑多涅……停下来靠一会儿，好不好？',
+      '再等一下嘛……我只是想离你近一点，唱歌给你听。'
     ],
     columbinaInterference: [
+      '呜……你跑得好快，我有点追不上了……可以停一下吗？',
       '你好像有点累了……那我帮你把步子放慢一点吧。',
-      '风太大了，声音传不过去。稍微停一下，好不好？'
+      '稍微慢一点，好不好？我还有新的旋律想唱给你听……'
     ],
     columbinaStun: [
-      '嗯……光有点刺眼。你是真的不想听吗？',
-      '原来你会用这种方式打断我啊……稍微有点意外呢。'
+      '呜……好晕……',
+      '桑多涅……为什么要躲着我……',
+      '咦……？桑多涅，你在生我的气吗……',
+      '唔……眼睛睁不开了……你真的不想让我靠近吗？'
     ],
     gameOver: [
-      '“终于停下来了。你的呼吸好乱……那我唱慢一点，等你缓过来吧。”',
-      '“抓到了。其实，你刚刚明明有机会甩掉我的……还是说，你也有一点想听？”',
-      '“跑了这么久，茶大概已经凉了。没关系，听完这首歌，我再陪你重新泡一壶。”'
+      '“追到了。……果然，待在桑多涅身边才最让人安心。”',
+      '“嗯，你终于停下来了。别生气嘛……我会当个好孩子的。”',
+      '“抓到了。听完这首歌，下次再一起去吃东西吧，桑多涅。”'
     ]
   };
   const CRYSTAL_TRAP_COUNT = 3;
-  const CRYSTAL_TRAP_RADIUS = 2.5 * PIXELS_PER_METER; // 75px = 2.5 3D units
+  const CRYSTAL_TRAP_RADIUS = 7 * PIXELS_PER_METER;
   const CRYSTAL_TRAP_DURATION = 10.0;
   const CRYSTAL_SLOW_DURATION = 3.0;
   const CRYSTAL_SLOW_MULT = 0.70;
@@ -130,13 +136,13 @@
     normal: {
       id: 'normal', name: '普通', fullName: '普通 · 羽翼渐近',
       playerSpeed: 295, pursuerBaseSpeed: 250, pursuerMaxSpeed: 288,
-      speedRampPerSec: 0.48, leadPrediction: 0.24,
+      speedRampPerSec: 0.48, leadPrediction: 0.60,
       enablePortals: false, enableInterference: false
     },
     lunartriad: {
       id: 'lunartriad', name: '三月重临', fullName: '三月重临 · 空月劫罚',
       playerSpeed: 302, pursuerBaseSpeed: 252, pursuerMaxSpeed: 292,
-      speedRampPerSec: 0.5, leadPrediction: 0.3,
+      speedRampPerSec: 0.5, leadPrediction: 0.85,
       enablePortals: true, enableInterference: true,
       firstInterferenceDelay: 5.0, interferenceInterval: 10.2,
       ambushPortalInterval: 8.6, pairPortalRefresh: 15.0
@@ -146,36 +152,36 @@
   const DEBUFF_META = {
     electro: {
       type: 'electro', icon: '⚡', title: '引力干涉 · 月感电',
-      desc: '奇械过载麻痹：移动速度降低 22%！',
+      desc: '移速 -10%。15 米月雷落下时冲刺！命中减速 28%，持续 2.2 秒。',
       themeClass: 'theme-electro',
-      barGradient: 'linear-gradient(90deg, #a855f7, #e879f9)',
-      waveColor: '#c084fc', sfx: 'electro', duration: 5.8
+      barGradient: 'linear-gradient(90deg, #334466, #fef3c7)',
+      waveColor: '#fde68a', sfx: 'electro', duration: 6, interval: 1.75, delay: 0.85, radius: 15 * PIXELS_PER_METER, count: 3
     },
     crystal: {
       type: 'crystal', icon: '💎', title: '引力干涉 · 月结晶',
-      desc: '场上生成 3 个半径 2.5m 晶体陷阱（10s），踩入减速 30%（3s）！',
+      desc: '三座月笼成组出现，每座半径 7 米，每 2.5 秒谐奏。踏入减速 30%，持续 3 秒。',
       themeClass: 'theme-crystal',
-      barGradient: 'linear-gradient(90deg, #f59e0b, #fde047)',
-      waveColor: '#fbbf24', sfx: 'crystal', duration: 10.0
+      barGradient: 'linear-gradient(90deg, #f59e0b, #fff7d6)',
+      waveColor: '#fde68a', sfx: 'crystal', duration: CRYSTAL_TRAP_DURATION
     },
     bloom: {
       type: 'bloom', icon: '🌸', title: '引力干涉 · 月绽放',
-      desc: '草露缠绕：8秒内冲刺冷却恢复速度减少 25%！',
+      desc: '冲刺恢复 -25%。13 米月露之印连发 5 次，命中冷却 +0.6 秒、减速 15% 持续 1.2 秒。',
       themeClass: 'theme-bloom',
-      barGradient: 'linear-gradient(90deg, #10b981, #f472b6)',
-      waveColor: '#34d399', sfx: 'bloom', duration: 8.0
+      barGradient: 'linear-gradient(90deg, #34d399, #ecfdf5)',
+      waveColor: '#99f6e4', sfx: 'bloom', duration: 8, interval: 1.05, delay: 0.85, radius: 13 * PIXELS_PER_METER, count: 5
     }
   };
 
   const AVATAR_ASSETS = {
-    sandroneNormal: 'assets/sandrone_avatar.png?v=5.0.5',
-    sandroneIdea: 'assets/sandrone_idea.png?v=5.0.5',
-    sandroneAngry: 'assets/sandrone_angry.png?v=5.0.5',
-    colNormal: 'assets/columbina_avatar.png?v=5.0.5',
-    colSing: 'assets/columbina_sing.png?v=5.0.5',
-    colBonk: 'assets/columbina_bonk.png?v=5.0.5',
-    goCaught: 'assets/gameover_caught.png?v=5.0.5',
-    goPoke: 'assets/gameover_poke.png?v=5.0.5'
+    sandroneNormal: 'assets/sandrone_avatar.png?v=5.1',
+    sandroneIdea: 'assets/sandrone_idea.png?v=5.1',
+    sandroneAngry: 'assets/sandrone_angry.png?v=5.1',
+    colNormal: 'assets/columbina_avatar.png?v=5.1',
+    colSing: 'assets/columbina_sing.png?v=5.1',
+    colBonk: 'assets/columbina_bonk.png?v=5.1',
+    goCaught: 'assets/gameover_caught.png?v=5.1',
+    goPoke: 'assets/gameover_poke.png?v=5.1'
   };
 
   function savePosition(actor) {
@@ -233,13 +239,7 @@
         jy: 0,
         maxRadius: 46
       };
-      this.obstacles = [
-        { x: 540, y: 360, r: 48, spin: 0.36 },
-        { x: 1620, y: 360, r: 48, spin: -0.36 },
-        { x: 600, y: 940, r: 50, spin: -0.30 },
-        { x: 1560, y: 940, r: 50, spin: 0.30 },
-        { x: 1080, y: 980, r: 46, spin: 0.26 }
-      ];
+      this.obstacles = [];
       this.buildPathGrid(21);
 
       this.cacheDOM();
@@ -1006,7 +1006,7 @@
         this.dom.configDiffBadge.className = 'diff-tag ' + (isTriad ? 'triad-tag' : this.selectedDifficulty === 'normal' ? 'normal-tag' : 'easy-tag');
       }
       if (this.dom.configMechSpeed) {
-        const pred = cfg.leadPrediction > 0 ? `预判 ${cfg.leadPrediction.toFixed(2)}s` : '无预判';
+        const pred = cfg.leadPrediction > 0 ? `预判上限 ${cfg.leadPrediction.toFixed(2)}s` : '无预判';
         this.dom.configMechSpeed.textContent = `${cfg.pursuerBaseSpeed} → ${cfg.pursuerMaxSpeed} (${pred})`;
       }
       if (this.dom.configMechPortal) {
@@ -1113,7 +1113,7 @@
           facingX: 1, facingY: 0,
           hp: 3, maxHp: 3, invulnTimer: 0, dashCooldown: 0, dashMaxCooldown: 2.2,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
-          speedBoostTimer: 0, crystalSlowTimer: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, spiritImmuneTimer: 0, gearCharges: 0, inPolarDomain: false,
+          speedBoostTimer: 0, crystalSlowTimer: 0, paralysis: 0, entangle: 0, dashIframes: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, spiritImmuneTimer: 0, gearCharges: 0, inPolarDomain: false,
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
@@ -1140,7 +1140,7 @@
         beams: [],
         portalPair: null,
         ambushPortal: null,
-        activeDebuff: null,
+        activeDebuff: null, lunarZone: null,
         pickups: [{ kind: 'gear', x: 820, y: 500, phase: 0.4 }, { kind: 'gear', x: 1340, y: 760, phase: 2.1 }],
         particles: [],
         afterimages: [],
@@ -1179,7 +1179,7 @@
           facingX: 1, facingY: 0,
           hp: maxHp, maxHp, invulnTimer: 0.8, dashCooldown: 0, dashMaxCooldown: charCfg.dashCooldown,
           dashTimer: 0, dashActive: false, dashBufferTimer: 0, dashGhostTimer: 0, dashDirX: 1, dashDirY: 0,
-          speedBoostTimer: 0, crystalSlowTimer: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, spiritImmuneTimer: 0, gearCharges: 0, inPolarDomain: false,
+          speedBoostTimer: 0, crystalSlowTimer: 0, paralysis: 0, entangle: 0, dashIframes: 0, spiritSlowTimer: 0, spiritSlowFactor: 1.0, spiritImmuneTimer: 0, gearCharges: 0, inPolarDomain: false,
           benchTimer: 0, benchMaxDuration: BENCH_DURATION
         },
         columbina: {
@@ -1198,7 +1198,7 @@
         pairPortalTimer: 1.4,
         ambushPortal: null,
         ambushTimer: cfg.enablePortals ? 6.4 : 9999,
-        activeDebuff: null,
+        activeDebuff: null, lunarZone: null,
         debuffBag: [],
         lastDebuffType: null,
         nextInterferenceType: null,
@@ -1376,11 +1376,11 @@
         if (st.warningToastTimer <= 0) this.dom.warningToast.classList.add('hidden');
       }
 
-      this.updateActiveDebuff(dt);
-      this.updateCrystalTraps(dt);
       this.updatePolarDomain(dt);
       if (st.cfg.enableInterference) this.updateGravitationalInterference(dt);
       this.updatePlayer(dt);
+      this.updateCrystalTraps(dt);
+      this.updateActiveDebuff(dt);
       if (st.cfg.enablePortals) this.updatePortals(dt);
       this.updateColumbina(dt);
       this.updateMoonSpirits(dt);
@@ -1500,6 +1500,7 @@
       p.dashGhostTimer = 0;
       p.dashDirX = dirX; p.dashDirY = dirY;
       p.invulnTimer = Math.max(p.invulnTimer, 0.24);
+      p.dashIframes = 0.24;
       this.sound.playSFX('dash');
       if (riding) {
         this.spawnBurst(p.x, p.y, '#fde047', 10, 185);
@@ -1514,6 +1515,9 @@
       const st = this.state;
       const p = st.player;
       if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+      p.dashIframes = Math.max(0, p.dashIframes - dt);
+      p.paralysis = Math.max(0, p.paralysis - dt);
+      p.entangle = Math.max(0, p.entangle - dt);
       const dashRate = (st.activeDebuff && st.activeDebuff.type === 'bloom') ? 0.75 : 1.0;
       if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt * dashRate);
       if (p.dashBufferTimer > 0) {
@@ -1554,14 +1558,17 @@
       const riding = p.benchTimer > 0;
       const charSpeedMult = (st.character || this.getActiveCharacter()).speedMult;
       let speed = st.cfg.playerSpeed * charSpeedMult;
-      // 独立减速不互相覆盖：在月感电 / 月结晶 / 月灵贴贴减速中取最大减速幅度
+      // 月反应与月灵的减速只取最强一项。
       let slowMult = 1.0;
       if (st.activeDebuff && st.activeDebuff.type === 'electro') {
-        slowMult = Math.min(slowMult, riding ? 0.89 : 0.78);
+        slowMult = Math.min(slowMult, 0.90);
       }
+      if (p.paralysis > 0) slowMult = Math.min(slowMult, 0.72);
+      if (p.entangle > 0) slowMult = Math.min(slowMult, 0.85);
       if (p.crystalSlowTimer > 0) {
-        slowMult = Math.min(slowMult, riding ? 0.85 : CRYSTAL_SLOW_MULT);
+        slowMult = Math.min(slowMult, CRYSTAL_SLOW_MULT);
       }
+      if (riding) slowMult = 1 - (1 - slowMult) * 0.5;
       if (p.spiritSlowTimer > 0) {
         const rawFactor = p.spiritSlowFactor || 0.78;
         const effFactor = riding ? (1.0 - (1.0 - rawFactor) * 0.5) : rawFactor;
@@ -1607,19 +1614,53 @@
       this.resolveArenaAndObstacles(p);
     }
 
+    escapeHeading() {
+      const { player: p, columbina: c } = this.state;
+      return Math.hypot(p.vx, p.vy) > 15 ? Math.atan2(p.vy, p.vx) : Math.atan2(p.y - c.y, p.x - c.x);
+    }
+
+    // 靠墙时沿可走方向折向侧翼，避免边界钳制把出口压回玩家脚下。
+    portalExit(heading, distance, side) {
+      const p = this.state.player;
+      for (const turn of [0, 0.55, -0.55, 1.1, -1.1, 1.65, -1.65, 2.25, -2.25, Math.PI]) {
+        const angle = heading + side * turn;
+        const x = p.x + distance * Math.cos(angle), y = p.y + distance * Math.sin(angle);
+        if (x >= 60 && y >= 60 && x <= WORLD_W - 60 && y <= WORLD_H - 60) return { x, y };
+      }
+      return this.nudgeOutOfObstacles(WORLD_W/2, WORLD_H/2, 56);
+    }
+
     spawnPortalPair() {
-      const margin = 150;
-      const leftY = margin + Math.random() * (WORLD_H - margin * 2);
-      const rightY = Math.max(margin, Math.min(WORLD_H - margin, WORLD_H - leftY + (Math.random() - 0.5) * 220));
+      const { player: p, columbina: c } = this.state;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const approach = Math.atan2(p.y - c.y, p.x - c.x) + side * 0.68;
       this.state.portalPair = {
-        a: this.nudgeOutOfObstacles(margin + Math.random() * 340, leftY, 56),
-        b: this.nudgeOutOfObstacles(WORLD_W - margin - Math.random() * 340, rightY, 56),
+        a: this.nudgeOutOfObstacles(c.x + 120*Math.cos(approach), c.y + 120*Math.sin(approach), 56),
+        b: this.portalExit(this.escapeHeading() - side*0.78, (8 + Math.random()*3)*PIXELS_PER_METER, side),
         radius: 28, cooldown: 0, lockTarget: null
       };
     }
 
+    crossPortal(x, y) {
+      const st = this.state, c = st.columbina, p = st.player;
+      st.portalTrail = { fromX: c.x, fromY: c.y, toX: x, toY: y, age: 0 };
+      this.spawnBurst(c.x, c.y, '#c4b5fd', 12, 140);
+      c.x = x; c.y = y;
+      savePosition(c);
+      const heading = Math.atan2(p.y - y, p.x - x);
+      c.dirX = Math.cos(heading); c.dirY = Math.sin(heading);
+      c.path = []; c.pathIndex = c.pathRecalcTimer = c.stuckTimer = 0;
+      c.lastCheckX = x; c.lastCheckY = y;
+      c.glide = 0.9;
+      st.screenShake = Math.max(st.screenShake, 0.3);
+      this.spawnBurst(x, y, '#e0f2fe', 18, 185);
+      this.sound.playSFX('teleport');
+    }
+
     updatePortals(dt) {
       const st = this.state, cfg = st.cfg, p = st.player, c = st.columbina;
+      if (st.portalTrail && (st.portalTrail.age += dt) >= 0.36) st.portalTrail = null;
+      if (c.glide > 0) c.glide = Math.max(0, c.glide - dt);
       if (st.portalPair && st.portalPair.cooldown > 0) st.portalPair.cooldown = Math.max(0, st.portalPair.cooldown - dt);
       st.pairPortalTimer += dt;
       if (st.pairPortalTimer >= cfg.pairPortalRefresh && !st.ambushPortal) { st.pairPortalTimer = 0; this.spawnPortalPair(); }
@@ -1629,31 +1670,33 @@
         st.ambushTimer -= dt;
         if (st.ambushTimer <= 0 && Math.hypot(p.x - c.x, p.y - c.y) > 195) {
           st.ambushTimer = cfg.ambushPortalInterval;
-          let angle = Math.atan2(p.vy, p.vx);
-          if (Math.hypot(p.vx, p.vy) < 15) angle = Math.atan2(p.y - c.y, p.x - c.x);
-          const off = angle + (Math.random() - 0.5) * 0.9;
-          const safeExit = this.nudgeOutOfObstacles(
-            Math.max(80, Math.min(WORLD_W - 80, p.x + Math.cos(off) * 165)),
-            Math.max(80, Math.min(WORLD_H - 80, p.y + Math.sin(off) * 165)), 40
-          );
-          st.ambushPortal = { fromX: c.x, fromY: c.y, toX: safeExit.x, toY: safeExit.y, elapsed: 0, telegraphDuration: 1.25 };
+          const distance = (4.5 + Math.random()) * PIXELS_PER_METER;
+          const side = Math.random() < 0.5 ? -1 : 1;
+          const exit = this.portalExit(this.escapeHeading(), distance, side);
+          st.ambushPortal = { toX: exit.x, toY: exit.y, distance, side, playerX: p.x, playerY: p.y, elapsed: 0,
+            lockAt: 0.70, telegraphDuration: 1.15, locked: false };
           c.channeling = true;
           this.sound.playSFX('portal_open');
           this.showWarning('⚠ 哥伦比娅开启了月距力传送门！注意落点！', 1.5);
           this.pushBubble('columbina', this.pickLine(DIALOGUE_POOLS.columbinaPortal), 2.6);
         }
       } else {
-        st.ambushPortal.fromX = c.x; st.ambushPortal.fromY = c.y;
-        st.ambushPortal.elapsed += dt;
-        if (st.ambushPortal.elapsed >= st.ambushPortal.telegraphDuration) {
-          this.spawnBurst(c.x, c.y, '#f472b6', 16, 150);
-          c.x = st.ambushPortal.toX; c.y = st.ambushPortal.toY;
-          savePosition(c);
-          c.path = []; c.pathIndex = 0; c.pathRecalcTimer = 0;
-          c.channeling = false; st.ambushPortal = null;
-          st.screenShake = Math.max(st.screenShake, 0.35);
-          this.spawnBurst(c.x, c.y, '#e879f9', 22, 185);
-          this.sound.playSFX('teleport');
+        const gate = st.ambushPortal;
+        gate.elapsed += dt;
+        if (!gate.locked) {
+          const exit = this.portalExit(this.escapeHeading(), gate.distance, gate.side);
+          const k = 1 - Math.exp(-22*dt);
+          // 先跟随玩家位移，仅对方向变化做阻尼，避免直线奔跑时落点滞后。
+          const x = gate.toX + p.x - gate.playerX, y = gate.toY + p.y - gate.playerY;
+          gate.playerX = p.x; gate.playerY = p.y;
+          gate.toX = Math.max(60, Math.min(WORLD_W-60, x + (exit.x-x)*k));
+          gate.toY = Math.max(60, Math.min(WORLD_H-60, y + (exit.y-y)*k));
+          gate.locked = gate.elapsed + 1e-8 >= gate.lockAt;
+        }
+        if (gate.elapsed + 1e-8 >= gate.telegraphDuration) {
+          this.crossPortal(gate.toX, gate.toY);
+          c.channeling = st.interferenceWarned;
+          st.ambushPortal = null;
         }
       }
     }
@@ -1942,41 +1985,60 @@
       }
       let speed = Math.min(cfg.pursuerMaxSpeed, cfg.pursuerBaseSpeed + st.timeElapsed * cfg.speedRampPerSec);
       if (st.lunarBlessing) speed *= 1.07;
-      if (st.ambushPortal) speed *= 0.38;
-
+      const directDist = Math.hypot(p.x - c.x, p.y - c.y);
+      const metres = directDist / PIXELS_PER_METER;
+      const hard = cfg.id === 'lunartriad';
+      const vulnerable = hard && (p.dashCooldown > 0 || p.crystalSlowTimer > 0 || p.spiritSlowTimer > 0 ||
+        p.paralysis > 0 || p.entangle > 0 || st.activeDebuff?.type === 'electro');
       const clearance = c.radius + 6;
-      // 提前量预测（若落入障碍物或出界则自动回退到玩家当前坐标）
-      let targetX = p.x;
-      let targetY = p.y;
+      let targetX = p.x, targetY = p.y;
       if (cfg.leadPrediction > 0) {
-        const predX = p.x + p.vx * cfg.leadPrediction;
-        const predY = p.y + p.vy * cfg.leadPrediction;
-        if (this.hasLineOfSight(p.x, p.y, predX, predY, c.radius + 4)) {
-          targetX = predX;
-          targetY = predY;
+        const gap = Math.min(1, Math.max(0, (metres - 14) / 12));
+        speed *= 1 + (hard ? 0.18 : 0.12) * gap * gap * (3 - 2*gap);
+        if (vulnerable) speed *= 1 + 0.05 * Math.max(0, Math.min(1, (metres - 7)/3));
+        const near = Math.min(1, metres / 3.5);
+        const leadT = Math.max(0.14, Math.min(cfg.leadPrediction, directDist / (speed * 1.35))) *
+          near * near * (3 - 2*near);
+        targetX += p.vx * leadT;
+        targetY += p.vy * leadT;
+        // 从威胁的对侧切入，不叠加多个侧移，也不改变近身直追。
+        if (hard && metres > 4 && metres < 18 && !p.benchTimer && !p.inPolarDomain) {
+          const nx = -(p.y - c.y)/directDist, ny = (p.x - c.x)/directDist;
+          let bias = 0;
+          for (const group of [st.moonSpirits, st.crystalTraps]) {
+            for (const hazard of group) {
+              if (hazard.state && hazard.state !== 'patrol') continue;
+              const hx = hazard.x - p.x, hy = hazard.y - p.y;
+              const side = hx*nx + hy*ny, range = Math.hypot(hx, hy);
+              if (Math.abs(side) < 45 || range > 360 || hx*ny - hy*nx < -90) continue;
+              const weight = -Math.sign(side) * (1 - range/360);
+              if (Math.abs(weight) > Math.abs(bias)) bias = weight;
+            }
+          }
+          const offset = bias * 1.4 * PIXELS_PER_METER * Math.min(1, (metres - 4)/3);
+          targetX += nx*offset; targetY += ny*offset;
         }
+        targetX = Math.max(clearance, Math.min(WORLD_W - clearance, targetX));
+        targetY = Math.max(clearance, Math.min(WORLD_H - clearance, targetY));
       }
+      if (st.ambushPortal) speed *= 0.38;
+      if (c.glide > 0) speed *= 1.16;
 
       // 兼容双生传送门抄近路逻辑
-      if (cfg.enablePortals && st.portalPair && st.portalPair.cooldown <= 0 && !st.ambushPortal) {
+      if (cfg.enablePortals && st.portalPair && st.portalPair.cooldown <= 0 && !st.ambushPortal && !c.glide) {
         const pair = st.portalPair;
-        const directDist = Math.hypot(p.x - c.x, p.y - c.y);
         const viaA = Math.hypot(pair.a.x - c.x, pair.a.y - c.y) + Math.hypot(p.x - pair.b.x, p.y - pair.b.y);
         const viaB = Math.hypot(pair.b.x - c.x, pair.b.y - c.y) + Math.hypot(p.x - pair.a.x, p.y - pair.a.y);
-        if (viaA + 150 < directDist && viaA <= viaB) { pair.lockTarget = 'a'; targetX = pair.a.x; targetY = pair.a.y; }
-        else if (viaB + 150 < directDist && viaB < viaA) { pair.lockTarget = 'b'; targetX = pair.b.x; targetY = pair.b.y; }
+        if (viaA + 90 < directDist && viaA <= viaB) { pair.lockTarget = 'a'; targetX = pair.a.x; targetY = pair.a.y; }
+        else if (viaB + 90 < directDist && viaB < viaA) { pair.lockTarget = 'b'; targetX = pair.b.x; targetY = pair.b.y; }
         else pair.lockTarget = null;
         if (pair.lockTarget) {
           const entry = pair.lockTarget === 'a' ? pair.a : pair.b;
           const exit = pair.lockTarget === 'a' ? pair.b : pair.a;
           if (Math.hypot(c.x - entry.x, c.y - entry.y) <= pair.radius + 8) {
-            this.spawnBurst(c.x, c.y, '#c084fc', 16, 140);
-            c.x = exit.x; c.y = exit.y;
-            savePosition(c);
+            this.crossPortal(exit.x, exit.y);
             pair.cooldown = 4.2; pair.lockTarget = null;
-            c.path = []; c.pathIndex = 0; c.pathRecalcTimer = 0;
-            st.screenShake = Math.max(st.screenShake, 0.3);
-            this.sound.playSFX('teleport');
+            return;
           }
         }
       }
@@ -2027,12 +2089,10 @@
       // 方向向量指数平滑，保证 3D 浮空模型转弯自然不抽搐
       const curDirX = Number.isFinite(c.dirX) ? c.dirX : targetDirX;
       const curDirY = Number.isFinite(c.dirY) ? c.dirY : targetDirY;
-      const turnAlpha = 1 - Math.exp(-12 * dt);
-      let sdx = curDirX + (targetDirX - curDirX) * turnAlpha;
-      let sdy = curDirY + (targetDirY - curDirY) * turnAlpha;
-      const sLen = Math.hypot(sdx, sdy) || 1;
-      sdx /= sLen;
-      sdy /= sLen;
+      const turnAlpha = 1 - Math.exp(-(vulnerable ? 18 : 12) * dt);
+      const turn = Math.atan2(curDirX*targetDirY - curDirY*targetDirX, curDirX*targetDirX + curDirY*targetDirY);
+      const heading = Math.atan2(curDirY, curDirX) + turn * turnAlpha;
+      let sdx = Math.cos(heading), sdy = Math.sin(heading);
 
       // 防卡死保险：非眩晕/非蓄力状态下连续 0.35s 位移 < 6px 则清缓存强制重算并切向脱困
       if (!st.ambushPortal) {
@@ -2123,10 +2183,10 @@
       const st = this.state;
       const meta = DEBUFF_META[type];
       if (!meta) return;
-      st.activeDebuff = { type, meta, duration: meta.duration, remaining: meta.duration };
+      st.activeDebuff = { type, meta, emitted: 0, duration: meta.duration, remaining: meta.duration };
       st.screenShake = Math.max(st.screenShake, 0.5);
       st.interferenceWaves.push({ x: st.columbina.x, y: st.columbina.y, r: 24, maxR: 1180, speed: 960, color: meta.waveColor });
-      this.spawnBurst(st.player.x, st.player.y, meta.waveColor, 18, 150);
+      this.spawnBurst(st.columbina.x, st.columbina.y, meta.waveColor, 9, 115);
       this.sound.playSFX(meta.sfx);
 
       if (type === 'crystal') this.spawnCrystalTraps();
@@ -2146,30 +2206,50 @@
     }
 
     spawnCrystalTraps() {
-      const st = this.state, p = st.player, margin = 130;
-      for (let t = 0; t < CRYSTAL_TRAP_COUNT; t++) {
-        let pos = { x: 420 + t * 660, y: WORLD_H * 0.5 };
-        for (let attempt = 0; attempt < 30; attempt++) {
-          const cand = this.nudgeOutOfObstacles(margin + Math.random() * (WORLD_W - margin * 2), margin + Math.random() * (WORLD_H - margin * 2), 58);
-          if (Math.hypot(cand.x - p.x, cand.y - p.y) >= 135 && st.crystalTraps.every((tr) => Math.hypot(tr.x - cand.x, tr.y - cand.y) >= 180)) {
-            pos = cand; break;
-          }
-        }
-        st.crystalTraps.push({ x: pos.x, y: pos.y, radius: CRYSTAL_TRAP_RADIUS, remaining: CRYSTAL_TRAP_DURATION, phase: Math.random() * Math.PI * 2 });
-        this.spawnBurst(pos.x, pos.y, '#fbbf24', 12, 110);
+      const st = this.state, p = st.player;
+      // 先安放整组，再绕中心错开三座月笼。场边只移动组心，不裁切三角形。
+      const spread = 5 * PIXELS_PER_METER;
+      const margin = CRYSTAL_TRAP_RADIUS + spread + 24;
+      const safe = CRYSTAL_TRAP_RADIUS + spread + 60;
+      const clampCenter = (v, size) => Math.max(margin, Math.min(size - margin, v));
+      const direction = Math.random() * Math.PI * 2;
+      const distance = safe + Math.random() * 2 * PIXELS_PER_METER;
+      let cx, cy;
+      for (let i = 0; i < 12; i++) {
+        const a = direction + i * Math.PI / 6;
+        cx = clampCenter(p.x + Math.cos(a) * distance, WORLD_W);
+        cy = clampCenter(p.y + Math.sin(a) * distance, WORLD_H);
+        if (Math.hypot(cx - p.x, cy - p.y) >= safe) break;
       }
+      // 在狭窄的边角沿场地长轴选取保底位置，保证生成时不直接命中玩家。
+      if (Math.hypot(cx - p.x, cy - p.y) < safe) {
+        cx = clampCenter(p.x + (p.x < WORLD_W / 2 ? safe : -safe), WORLD_W);
+        cy = clampCenter(p.y, WORLD_H);
+      }
+
+      const rotation = Math.random() * Math.PI * 2;
+      st.crystalTraps = Array.from({ length: CRYSTAL_TRAP_COUNT }, (_, i) => {
+        const angle = rotation + i * Math.PI * 2 / CRYSTAL_TRAP_COUNT + (Math.random() - 0.5) * 0.28;
+        const offset = spread * (0.8 + Math.random() * 0.2);
+        return {
+          x: cx + offset * Math.cos(angle), y: cy + offset * Math.sin(angle),
+          radius: CRYSTAL_TRAP_RADIUS, age: 0, remaining: CRYSTAL_TRAP_DURATION, phase: angle
+        };
+      });
+      for (const trap of st.crystalTraps) this.spawnBurst(trap.x, trap.y, '#fde047', 12, 110);
     }
 
     updateCrystalTraps(dt) {
       const st = this.state, p = st.player;
       for (let i = st.crystalTraps.length - 1; i >= 0; i--) {
         const trap = st.crystalTraps[i];
+        trap.age += dt;
         trap.remaining -= dt;
         if (trap.remaining <= 0) { st.crystalTraps.splice(i, 1); continue; }
         if (Math.hypot(p.x - trap.x, p.y - trap.y) <= trap.radius) {
           if (p.crystalSlowTimer <= 0) {
             this.sound.playSFX('trap_slow');
-            st.floatingTexts.push({ x: p.x, y: p.y - 32, text: '💎 误入月结晶陷阱! 减速30%', color: '#fde047', size: 13, life: 1.0, maxLife: 1.0 });
+            st.floatingTexts.push({ x: p.x, y: p.y - 32, text: '💎 触发月笼谐奏！减速 30%', color: '#fef3c7', size: 13, life: 1.0, maxLife: 1.0 });
           }
           p.crystalSlowTimer = CRYSTAL_SLOW_DURATION;
         }
@@ -2178,9 +2258,48 @@
 
     updateActiveDebuff(dt) {
       const st = this.state;
-      if (!st.activeDebuff) return;
-      st.activeDebuff.remaining -= dt;
-      if (st.activeDebuff.remaining <= 0) {
+      const debuff = st.activeDebuff;
+      const p = st.player;
+      // 前一朵花还在淡出时，下一枚月露已经离手。锁定点和发射点均不再跟随角色。
+      if (st.lastBloom && (st.lastBloom.age += dt) >= st.lastBloom.meta.delay + 0.55) st.lastBloom = null;
+      if (st.lunarZone) st.lunarZone.age += dt;
+      if (debuff) debuff.remaining -= dt;
+      if (debuff?.meta.interval) {
+        const { meta, emitted } = debuff;
+        const overdue = debuff.duration - debuff.remaining - (emitted + 1) * meta.interval;
+        if (emitted < meta.count && overdue >= -1e-8) {
+          if (st.lunarZone?.struck && meta.type === 'bloom') st.lastBloom = st.lunarZone;
+          st.lunarZone = { x: p.x, y: p.y, fromX: st.columbina.x, fromY: st.columbina.y,
+            meta, age: Math.max(0, overdue), struck: false };
+          debuff.emitted++;
+        }
+      }
+      const zone = st.lunarZone;
+      if (zone) {
+        const { meta, x, y } = zone;
+        if (!zone.struck && zone.age >= meta.delay - 1e-8) {
+          zone.struck = true;
+          const bolt = meta.type === 'electro';
+          this.spawnBurst(x, y, bolt ? '#fef3c7' : '#ccfbf1', 9, 120);
+          if (!p.dashActive && p.dashIframes <= 0 && Math.hypot(p.x - x, p.y - y) <= meta.radius) {
+            if (bolt) {
+              p.paralysis = 2.2;
+              st.screenShake = Math.max(st.screenShake, 0.32);
+            } else {
+              p.entangle = 1.2;
+              const cap = p.dashMaxCooldown * (p.benchTimer > 0 ? BENCH_DASH_CD_MULT : 1);
+              p.dashCooldown = Math.min(cap, p.dashCooldown + 0.6);
+              this.spawnBurst(p.x, p.y, '#ecfdf5', 10, 115);
+            }
+            st.floatingTexts.push({ x: p.x, y: p.y - 32, size: 13, life: 1, maxLife: 1,
+              color: bolt ? '#fef3c7' : '#a7f3d0',
+              text: bolt ? '⚡ 月雷麻痹！减速 28%' : '🌸 草露缠绕！冲刺冷却 +0.6s' });
+          }
+        }
+        if (zone.age >= meta.delay + 0.55) st.lunarZone = null;
+      }
+      if (!debuff) return;
+      if (debuff.remaining <= 1e-8) {
         st.activeDebuff = null;
         this.dom.debuffBanner.classList.add('hidden');
       } else {
@@ -2579,6 +2698,7 @@
           if (item.kind === 'cleanse') {
             this.sound.playSFX('cleanse'); st.score += 200;
             this.spawnBurst(item.x, item.y, '#7be0ff', 18, 150);
+            st.lunarZone = st.lastBloom = null; p.paralysis = p.entangle = 0;
             st.activeDebuff = null; p.crystalSlowTimer = 0; p.spiritSlowTimer = 0; p.spiritSlowFactor = 1.0; st.crystalTraps = [];
             this.dom.debuffBanner.classList.add('hidden');
             st.floatingTexts.push({ x: p.x, y: p.y - 30, text: '🔔 净化完成! +200', color: '#7be0ff', size: 14, life: 1.1, maxLife: 1.1 });
@@ -2839,13 +2959,13 @@
         setText(this.dom.hudInterferenceLabel, remain <= 1.6 ? '⚠ 引力干涉即将爆发!' : '引力干涉蓄力中');
       }
       if (st.cfg.enablePortals) {
-        if (st.ambushPortal) setText(this.dom.hudPortalText, '月距跃迁门：蓄力锁定中！');
+        if (st.ambushPortal) setText(this.dom.hudPortalText, st.ambushPortal.locked ? '月之门已锁定，快变向！' : '月之门正在追踪！');
         else if (st.portalPair && st.portalPair.cooldown > 0) setText(this.dom.hudPortalText, `月距双生门：重塑中 (${st.portalPair.cooldown.toFixed(1)}s)`);
         else setText(this.dom.hudPortalText, '月距力传送门：活跃');
       }
 
       // 局内 HUD 官方情绪头像按需切换（状态变化时才改 src）
-      const pUpset = p.invulnTimer > 0.2 || p.spiritSlowTimer > 0 || p.crystalSlowTimer > 0 || Boolean(st.activeDebuff);
+      const pUpset = p.invulnTimer > 0.2 || p.spiritSlowTimer > 0 || p.crystalSlowTimer > 0 || p.paralysis > 0 || p.entangle > 0 || Boolean(st.activeDebuff);
       const pIdea = p.benchTimer > 0 || Boolean(st.polarDomain) || p.gearCharges >= 3;
       const nextPlayerAvatar = pUpset ? AVATAR_ASSETS.sandroneAngry : (pIdea ? AVATAR_ASSETS.sandroneIdea : AVATAR_ASSETS.sandroneNormal);
       if (this.dom.hudPlayerAvatar && this.lastPlayerAvatar !== nextPlayerAvatar) {

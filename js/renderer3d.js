@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.5》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.1》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -24,7 +24,7 @@
       targetHeight: 3.35,
       yOffset: 0.0,
       mode: 'run',
-      fallbackImg: 'assets/sandrone_standee.png?v=5.0.5',
+      fallbackImg: 'assets/sandrone_standee.png?v=5.1',
       ringColor: 0x7dd3fc,
       emissiveTint: 0x1e2436,
       emissiveIntensity: 0.22
@@ -35,7 +35,7 @@
       targetHeight: 3.45,
       yOffset: 0.62,
       mode: 'float',
-      fallbackImg: 'assets/columbina_avatar.png?v=5.0.5',
+      fallbackImg: 'assets/columbina_avatar.png?v=5.1',
       ringColor: 0xf06595,
       emissiveTint: 0x26162c,
       emissiveIntensity: 0.24
@@ -561,28 +561,6 @@
     return mat;
   }
 
-  function createGlowRingTexture(innerColor, outerColor) {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(128, 128, 44, 128, 128, 126);
-    g.addColorStop(0.0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.55, innerColor);
-    g.addColorStop(0.82, outerColor);
-    g.addColorStop(1.0, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(128, 128, 106, 0, Math.PI * 2);
-    ctx.stroke();
-    const tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-
   function createContactShadowTexture() {
     const c = document.createElement('canvas');
     c.width = 128;
@@ -650,7 +628,6 @@
       // 动态 3D 对象容器与零 GC 对象池
       this.obstacleGroups = [];
       this.pickupMeshes = new Map();
-      this.trapMeshes = new Map();
       this.spiritMeshes = new Map();
       this._spiritRes = null;
       this.beamPool = [];
@@ -1199,7 +1176,7 @@
       for (let i=0; i<24; i++) {
         this.addFlowerCluster(-23+i*2, -19+1.7*Math.cos(i*1.32), this.isMobile?12:23, 2.72, .21,.5,.64,1.08);
       }
-      // Upload after the last clusters around the pillars in syncObstacles.
+      this.commitFlowerInstances();
 
       // 4.5) 花毯柔光底晕（y = 0.06，零性能损耗模拟发光花海柔和溢光）
       const bloomTex = createFlowerBloomTexture();
@@ -1551,62 +1528,6 @@
       }
     }
 
-    syncObstacles(obstacles) {
-      if (this.clockworkPillars) return;
-      this.clockworkPillars = [];
-      const noOutline = { visible: false };
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4875, roughness: 0.78, metalness: 0.14 });
-      const baseMat = new THREE.MeshStandardMaterial({ color: 0x263156, roughness: 0.86, metalness: 0.1 });
-      const ringMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, emissive: 0x60a5fa, emissiveIntensity: 0.72, roughness: 0.22, metalness: 0.45 });
-      const coreMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfde68a, emissiveIntensity: 1.15, roughness: 0.15 });
-      ringMat.userData.outlineParameters = noOutline;
-      coreMat.userData.outlineParameters = noOutline;
-
-      for (const obs of obstacles) {
-        const p3 = worldTo3D(obs.x, obs.y);
-        const r3 = obs.r / PX_PER_UNIT;
-        const g = new THREE.Group();
-        g.position.set(p3.x, 0, p3.z);
-
-        // 银月石底座
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(r3 * 0.98, r3 * 1.1, 0.5, 16), baseMat);
-        base.position.y = 0.25;
-        base.castShadow = true;
-        base.receiveShadow = true;
-
-        // 古月雕纹柱身
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(r3 * 0.7, r3 * 0.82, 2.35, 16), stoneMat);
-        col.position.y = 1.62;
-        col.castShadow = true;
-        col.receiveShadow = true;
-
-        // 悬浮虹彩新月光环
-        const gearRing = new THREE.Group();
-        gearRing.position.y = 3.25;
-        const crescent = new THREE.Mesh(new THREE.TorusGeometry(r3 * 0.86, 0.1, 10, 32, Math.PI * 1.5), ringMat);
-        crescent.rotation.x = Math.PI * 0.35;
-        gearRing.add(crescent);
-        const moonHaloMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.82 });
-        moonHaloMat.userData.outlineParameters = noOutline;
-        const moonHalo = new THREE.Mesh(new THREE.TorusGeometry(r3 * 0.62, 0.045, 8, 28), moonHaloMat);
-        moonHalo.rotation.x = -Math.PI * 0.35;
-        gearRing.add(moonHalo);
-
-        // 月珠核心
-        const crystal = new THREE.Mesh(new THREE.SphereGeometry(r3 * 0.32, 16, 12), coreMat);
-        crystal.position.y = 3.35;
-        crystal.castShadow = true;
-
-        g.add(base, col, gearRing, crystal);
-        this.scene.add(g);
-        this.clockworkPillars.push({ group: g, gearRing, crystal, spin: obs.spin || 0.4 });
-
-        // 在石柱脚下围绕一圈低矮发光祈月花（让绕柱追逐也频繁拖出紫色水痕）
-        this.addFlowerCluster(p3.x, p3.z, this.isMobile ? 12 : 20, r3 + 1.85, 0.24, 0.48, 0.78, 1.15, r3 + 0.28);
-      }
-      this.commitFlowerInstances();
-    }
-
     initDynamicVFX() {
       // 极星辉域 3D 光幕
       this.domainGroup = new THREE.Group();
@@ -1647,33 +1568,20 @@
       this.scene.add(this.stunStarsGroup);
 
       // 双生月距力传送门（A / B）
-      this.portalA = this.createPortalMesh(0xc084fc);
-      this.portalB = this.createPortalMesh(0xf472b6);
-      this.portalA.visible = false;
-      this.portalB.visible = false;
-      this.scene.add(this.portalA, this.portalB);
-
-      // 伏击月距跃迁门目标圈与引导光束
-      this.ambushTarget = new THREE.Group();
-      this.ambushTarget.visible = false;
-      const ambRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.9, 1.25, 36),
-        new THREE.MeshBasicMaterial({ color: 0xf472b6, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false })
-      );
-      ambRing.rotation.x = -Math.PI * 0.5;
-      ambRing.position.y = 0.07;
-      this.ambushArch = this.createPortalMesh(0xe879f9);
-      this.ambushArch.scale.setScalar(0.85);
-      this.ambushTarget.add(ambRing, this.ambushArch);
-      this.scene.add(this.ambushTarget);
-
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-      this.ambushLine = new THREE.Line(
-        lineGeo,
-        new THREE.LineBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.72 })
-      );
-      this.ambushLine.visible = false;
-      this.scene.add(this.ambushLine);
+      this.portalA = this.createPortalMesh();
+      this.portalB = this.createPortalMesh();
+      this.ambushEntry = this.createPortalMesh();
+      this.ambushTarget = this.createPortalMesh();
+      const linkGeo = new THREE.BufferGeometry();
+      linkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(33*3), 3));
+      linkGeo.setAttribute('lineDistance', new THREE.BufferAttribute(new Float32Array(33), 1));
+      const linkMat = new THREE.LineDashedMaterial({ color: 0xe9d5ff, dashSize: 0.6, gapSize: 0.23,
+        transparent: true, depthWrite: false });
+      linkMat.userData.outlineParameters = { visible: false };
+      this.ambushLine = new THREE.Line(linkGeo, linkMat);
+      this.ambushLine.frustumCulled = false;
+      this.portalEcho = this.lunarPlane(createMoonHaloTexture(), 1);
+      this.scene.add(this.ambushLine, this.portalEcho);
 
       // 鼠标拖拽引导光点
       this.pointerMarker = new THREE.Mesh(
@@ -1739,27 +1647,129 @@
       }
     }
 
-    createPortalMesh(colorHex) {
+    lunarTexture(draw) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 384;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(192, 192);
+      ctx.scale(1.5, 1.5);
+      draw(ctx, Math.PI*2);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    lunarPlane(tex, size, opacity = 1) {
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity,
+        side: THREE.DoubleSide, depthWrite: false });
+      mat.userData.outlineParameters = { visible: false };
+      this.lunarQuad ||= new THREE.PlaneGeometry(1, 1);
+      const m = new THREE.Mesh(this.lunarQuad, mat);
+      m.scale.setScalar(size);
+      return m;
+    }
+
+    createPortalMesh() {
+      if (!this.gateMaps) {
+        const orbit = (tint, outer) => this.lunarTexture((ctx, tau) => {
+          ctx.shadowColor = tint; ctx.shadowBlur = 10;
+          ctx.strokeStyle = tint; ctx.fillStyle = '#f8fafc';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0,0,113,0,tau); ctx.stroke();
+          for (let i=0; i<4; i++) {
+            ctx.rotate(tau/4);
+            ctx.beginPath();
+            ctx.arc(0,0,106,0,1.48);
+            ctx.quadraticCurveTo(95,92,106,0);
+            if (outer) ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(86,0); ctx.lineTo(111,4); ctx.lineTo(127,0); ctx.lineTo(111,-4);
+            ctx.fill();
+            for (let j=1; j<8; j++) {
+              ctx.beginPath(); ctx.arc(119*Math.cos(j*0.19),119*Math.sin(j*0.19),1.4,0,tau); ctx.fill();
+            }
+          }
+        });
+        const core = this.lunarTexture((ctx,tau) => {
+          const sky = ctx.createRadialGradient(0,0,5,0,0,122);
+          sky.addColorStop(0,'#111633'); sky.addColorStop(0.72,'#344989'); sky.addColorStop(1,'#bfe9ff');
+          ctx.fillStyle=sky; ctx.beginPath(); ctx.arc(0,0,122,0,tau); ctx.fill();
+          for(let i=0;i<7;i++) {
+            ctx.rotate(tau/7); ctx.beginPath(); ctx.moveTo(7,0);
+            ctx.bezierCurveTo(54,14,85,92,0,120);
+            ctx.strokeStyle='#c4b5fd99'; ctx.lineWidth=3; ctx.stroke();
+          }
+          ctx.fillStyle='#fff';
+          for(let i=0;i<65;i++) {
+            const r=115*Math.sqrt(i/65);
+            ctx.fillRect(r*Math.cos(i*2.4), r*Math.sin(i*2.4), 2, 2);
+          }
+        });
+        this.gateMaps = { core, outer: orbit('#93c5fd', true), inner: orbit('#e9d5ff', false) };
+      }
       const g = new THREE.Group();
-      const outer = new THREE.Mesh(
-        new THREE.TorusGeometry(1.15, 0.12, 12, 32),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 })
-      );
-      outer.position.y = 1.65;
-      const inner = new THREE.Mesh(
-        new THREE.CircleGeometry(1.06, 32),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
-      );
-      inner.position.y = 1.65;
-      const floor = new THREE.Mesh(
-        new THREE.RingGeometry(0.65, 1.15, 32),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
-      );
-      floor.rotation.x = -Math.PI * 0.5;
-      floor.position.y = 0.06;
-      g.add(outer, inner, floor);
-      g.userData = { outer, inner };
+      const outer = this.lunarPlane(this.gateMaps.outer, 3.45);
+      const inner = this.lunarPlane(this.gateMaps.inner, 2.83);
+      const core = this.lunarPlane(this.gateMaps.core, 2.53, 0.76);
+      const floor = this.lunarPlane(this.gateMaps.outer, 3.2, 0.58);
+      floor.rotation.x = -Math.PI/2;
+      floor.position.y = 0.09;
+      for (const layer of [outer, inner, core]) layer.position.y = 1.66;
+      core.renderOrder = 1; inner.renderOrder = 2; outer.renderOrder = 3;
+      g.add(core, inner, outer, floor);
+      g.userData = { outer, inner, floor, core };
+      g.visible = false;
+      this.scene.add(g);
       return g;
+    }
+
+    syncPortals(state, c3) {
+      const gate = state.ambushPortal, pair = state.portalPair, trail = state.portalTrail;
+      const t = this.time;
+      const place = (g, pos, lock = false) => {
+        g.visible = !!pos;
+        if (!pos) return;
+        const { outer, inner, core, floor } = g.userData;
+        g.position.set(pos.x,0,pos.z);
+        g.rotation.y = Math.atan2(this.camera.position.x-pos.x, this.camera.position.z-pos.z);
+        outer.rotation.z = t*1.4;
+        inner.rotation.z = -t*2.2;
+        core.rotation.z = t*0.85;
+        floor.rotation.z = -t;
+        const pulse = lock ? 0.5+0.5*Math.sin(t*32) : 0;
+        floor.material.opacity = lock ? 0.72+0.28*pulse : 0.43;
+        floor.scale.setScalar(lock ? 4.3+pulse : 3.2);
+        outer.material.color.setScalar(1+2*pulse);
+        core.material.opacity = lock ? 0.55+0.45*pulse : 0.69;
+      };
+      place(this.portalA, pair && worldTo3D(pair.a.x,pair.a.y));
+      place(this.portalB, pair && worldTo3D(pair.b.x,pair.b.y));
+      place(this.ambushEntry, gate && c3);
+      place(this.ambushTarget, gate && worldTo3D(gate.toX,gate.toY), gate?.locked);
+      const link = gate || trail;
+      const line = this.ambushLine;
+      line.visible = this.portalEcho.visible = !!link;
+      if (!link) return;
+      const a = gate ? c3 : worldTo3D(link.fromX, link.fromY);
+      const b = worldTo3D(link.toX, link.toY);
+      const u = gate ? (t*1.6)%1 : trail.age/0.36;
+      const attr = line.geometry.attributes.position;
+      for (let i=0; i<attr.count; i++) {
+        const k = i/(attr.count-1);
+        attr.setXYZ(i, a.x+(b.x-a.x)*k, 1.6+Math.sin(Math.PI*k)*1.4, a.z+(b.z-a.z)*k);
+      }
+      attr.needsUpdate = true;
+      const distance = line.geometry.attributes.lineDistance;
+      const length = Math.hypot(b.x-a.x, b.z-a.z);
+      for (let i=0; i<attr.count; i++) distance.setX(i, length*i/(attr.count-1) - t*3);
+      distance.needsUpdate = true;
+      line.material.opacity = gate ? 0.7 : 1-u;
+      line.material.scale = 1+0.1*Math.sin(t*5);
+      this.portalEcho.position.set(a.x+(b.x-a.x)*u, 1.6+Math.sin(Math.PI*u)*1.4, a.z+(b.z-a.z)*u);
+      this.portalEcho.quaternion.copy(this.camera.quaternion);
+      this.portalEcho.scale.setScalar(gate ? 1.2 : 3.8);
+      this.portalEcho.material.opacity = gate ? 0.82 : 1-u;
     }
 
     initModels() {
@@ -1894,19 +1904,7 @@
       const cfg = MODEL_MANIFEST[id];
       const root = new THREE.Group();
 
-      // 脚底属性光环（Additive 增强阴影中的可见度，一眼锁定双方）
-      const ringHex = id === 'sandrone' ? 'rgba(125, 211, 252, 0.92)' : 'rgba(244, 114, 182, 0.94)';
-      const outerHex = id === 'sandrone' ? 'rgba(56, 189, 248, 0.34)' : 'rgba(216, 180, 254, 0.34)';
-      const ringTex = createGlowRingTexture(ringHex, outerHex);
-      const baseRing = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.55, 2.55),
-        new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, opacity: 0.95, blending: THREE.AdditiveBlending })
-      );
-      baseRing.rotation.x = -Math.PI * 0.5;
-      baseRing.position.y = 0.045;
-      root.add(baseRing);
-
-      // 桑多涅专属：极淡虚线磁铁拾取环（视觉对齐脚底环外扩 3m ≈ 4.05 3D 单位）
+      // 仅在吸附道具时显示拾取范围。
       let magnetRing = null;
       if (id === 'sandrone') {
         const magnetTex = createMagnetRingTexture();
@@ -1920,6 +1918,7 @@
             blending: THREE.AdditiveBlending
           })
         );
+        magnetRing.material.userData.outlineParameters = { visible: false };
         magnetRing.rotation.x = -Math.PI * 0.5;
         magnetRing.position.y = 0.04;
         root.add(magnetRing);
@@ -1940,10 +1939,11 @@
       const texLoader = new THREE.TextureLoader();
       const tex = texLoader.load(cfg.fallbackImg);
       tex.encoding = THREE.sRGBEncoding;
-      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.1, depthWrite: false, side: THREE.DoubleSide });
       mat.userData.outlineParameters = { visible: false };
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.35), mat);
       plane.position.y = 1.5 + cfg.yOffset * 0.5;
+      standeeGroup.userData.bottom = plane.position.y - plane.geometry.parameters.height / 2;
       standeeGroup.add(plane);
       root.add(standeeGroup);
 
@@ -1982,7 +1982,6 @@
       return {
         id,
         root,
-        baseRing,
         magnetRing,
         shadowDisk,
         standeeGroup,
@@ -3252,68 +3251,327 @@
       }
     }
 
-    syncCrystalTraps(traps) {
-      const aliveIds = new Set();
-      for (const trap of traps) {
-        if (!trap._id) trap._id = this.nextEntityId++;
-        aliveIds.add(trap._id);
-        let g = this.trapMeshes.get(trap._id);
-        if (!g) {
-          g = new THREE.Group();
-          const r3 = trap.radius / PX_PER_UNIT;
-          const disk = new THREE.Mesh(
-            new THREE.CircleGeometry(r3, 32),
-            new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.24, depthWrite: false })
-          );
-          disk.rotation.x = -Math.PI * 0.5;
-          disk.position.y = 0.05;
-          const ring = new THREE.Mesh(
-            new THREE.RingGeometry(r3 * 0.92, r3, 36),
-            new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })
-          );
-          ring.rotation.x = -Math.PI * 0.5;
-          ring.position.y = 0.07;
-
-          const cryMat = new THREE.MeshStandardMaterial({
-            color: 0xfbbf24,
-            emissive: 0xb45309,
-            emissiveIntensity: 0.55,
-            transparent: true,
-            opacity: 0.88,
-            roughness: 0.18,
-            metalness: 0.35
-          });
-          // 5 根破土而出的立体琥珀晶簇
-          const spires = [];
-          for (let i = 0; i < 5; i++) {
-            const ang = (i * Math.PI * 2) / 5 + (i % 2) * 0.3;
-            const dist = i === 0 ? 0.12 : r3 * 0.52;
-            const h = i === 0 ? 1.5 : 0.8 + (i % 2) * 0.35;
-            const spire = new THREE.Mesh(new THREE.ConeGeometry(0.28, h, 5), cryMat);
-            spire.position.set(Math.cos(ang) * dist, h * 0.45, Math.sin(ang) * dist);
-            spire.rotation.set((Math.random() - 0.5) * 0.35, ang, (Math.random() - 0.5) * 0.35);
-            spire.castShadow = true;
-            spires.push(spire);
-            g.add(spire);
+    createLunarEffects() {
+      const root = this.trapGroup;
+      const tau = Math.PI * 2;
+      const plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+      const material = (color, opacity = 1, map = null) => {
+        const mat = new THREE.MeshBasicMaterial({ color, map, transparent: true, opacity, depthWrite: false });
+        mat.userData.outlineParameters = { visible: false };
+        return mat;
+      };
+      const mesh = (parent, geometry, mat) => {
+        const obj = new THREE.Mesh(geometry, mat);
+        parent.add(obj);
+        return obj;
+      };
+      // 烘焙同心波纹和星芒。每层投影只绘制一张平面。
+      const pattern = (tint, fill = false) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        ctx.translate(128, 128);
+        ctx.shadowBlur = 7;
+        ctx.shadowColor = tint;
+        ctx.strokeStyle = tint;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 125, 0, tau);
+        if (fill) {
+          const wash = ctx.createRadialGradient(0, 0, 12, 0, 0, 127);
+          wash.addColorStop(0, tint + '08');
+          wash.addColorStop(1, tint + '70');
+          ctx.fillStyle = wash;
+          ctx.fill();
+        }
+        ctx.stroke();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.6;
+        ctx.fillStyle = '#f8fafc';
+        for (let i = 0; i < 12; i++) {
+          ctx.rotate(tau / 12);
+          ctx.beginPath();
+          ctx.arc(0, 0, 114, 0.04, 0.47);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, 100);
+          ctx.lineTo(4, 114);
+          ctx.lineTo(0, 126);
+          ctx.lineTo(-4, 114);
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      };
+      const ice = pattern('#dbeafe'), dew = pattern('#a7f3d0', true);
+      const thunder = pattern('#fde68a', true);
+      const ring = (map, opacity, height = 0.09) => {
+        const m = mesh(root, plane, material(0xffffff, opacity, map));
+        m.position.y = height;
+        return m;
+      };
+      const glow = createMoonHaloTexture();
+      // 软边云团在同一张底图中叠色，独立的星轨与月牙在云前缓慢流动。
+      const storm = this.lunarTexture((ctx,tau) => {
+        for (let i=0; i<42; i++) {
+          const a = i*2.4, r = 78*Math.sqrt(i/42);
+          const x = r*Math.cos(a), y = r*Math.sin(a)*0.46;
+          const shade = y > 6 ? '#1e2942' : y > -12 ? '#2a3958' : '#334466';
+          const mist = ctx.createRadialGradient(x,y,5,x,y,48);
+          mist.addColorStop(0,shade); mist.addColorStop(0.58,shade+'d0'); mist.addColorStop(1,shade+'00');
+          ctx.fillStyle=mist; ctx.fillRect(x-48,y-48,96,96);
+        }
+        ctx.fillStyle='#fde68a';
+        for(let i=0;i<48;i++) {
+          ctx.beginPath(); ctx.arc(94*Math.sin(i*1.7),38*Math.cos(i*3.3),0.4+i%4*0.18,0,tau); ctx.fill();
+        }
+      });
+      const moon = this.lunarTexture((ctx,tau) => {
+        ctx.fillStyle='#fde68a'; ctx.shadowBlur=14; ctx.shadowColor='#fef3c7';
+        ctx.beginPath(); ctx.arc(0,0,98,0,tau); ctx.fill();
+        ctx.globalCompositeOperation='destination-out';
+        ctx.beginPath(); ctx.arc(21,-26,98,0,tau); ctx.fill();
+      });
+      const threads = this.lunarTexture((ctx) => {
+        for(let i=0;i<3;i++) {
+          ctx.strokeStyle=i===1?'#fff':'#fde68a';
+          ctx.lineWidth=0.8; ctx.beginPath(); ctx.moveTo(-109,10+i*8);
+          ctx.bezierCurveTo(-23,-81+i*24,42,18+i*14,111,-21+i*13); ctx.stroke();
+        }
+      });
+      const cloud = new THREE.Group();
+      root.add(cloud);
+      const mass = this.lunarPlane(storm, 5.4);
+      mass.scale.y=3.7;
+      const crescent = this.lunarPlane(moon, 0.93, 0.76);
+      crescent.position.set(-0.46,0.43,0.03);
+      const arcs = this.lunarPlane(threads, 5.1, 0.7);
+      arcs.scale.y=3.4; arcs.position.z=0.05;
+      cloud.add(mass, crescent, arcs);
+      const bolt = new THREE.Group();
+      root.add(bolt);
+      const shaft = mesh(bolt, new THREE.CylinderGeometry(0.09, 0.18, 4.6, 8), material(0x1e2942, 0.64));
+      shaft.position.y = 2.3;
+      const lightning = new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, i) =>
+        new THREE.Vector3(0.13*Math.sin(i*2.6), i*4.6/16, 0.13*Math.sin(i*4))));
+      mesh(bolt, new THREE.TubeGeometry(lightning, 34, 0.082, 5), material(0xfde68a));
+      mesh(bolt, new THREE.TubeGeometry(lightning, 34, 0.046, 5), material(0xffffff));
+      const gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), material(0xffffff, 0.92), 64);
+      gems.frustumCulled = false;
+      gems.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      root.add(gems);
+      const crown = this.lunarTexture(ctx => {
+        ctx.shadowColor='#fde68a'; ctx.shadowBlur=9;
+        for (const r of [100,81]) {
+          ctx.fillStyle=r===100?'#fde68a':'#fffbea';
+          ctx.beginPath(); ctx.moveTo(-r,-61);
+          ctx.bezierCurveTo(-r*0.87,r*1.35,r*0.87,r*1.35,r,-61);
+          ctx.bezierCurveTo(r*0.67,r*0.97,-r*0.67,r*0.97,-r,-61); ctx.fill();
+          for(const x of [-r,r]) {
+            ctx.beginPath(); ctx.moveTo(x,-89); ctx.lineTo(x+4,-65); ctx.lineTo(x+21,-61);
+            ctx.lineTo(x+4,-57); ctx.lineTo(x,-32); ctx.lineTo(x-4,-57);
+            ctx.lineTo(x-21,-61); ctx.lineTo(x-4,-65); ctx.fill();
           }
-          g.add(disk, ring);
-          g.userData = { ring, disk, spires };
-          this.trapGroup.add(g);
-          this.trapMeshes.set(trap._id, g);
         }
-        const p3 = worldTo3D(trap.x, trap.y);
-        g.position.set(p3.x, 0, p3.z);
-        const fade = Math.min(1, trap.remaining / 1.2);
-        g.userData.ring.rotation.z = this.time * 0.8;
-        g.userData.disk.material.opacity = 0.18 + Math.sin(this.time * 4 + trap.phase) * 0.06;
-        g.scale.setScalar(0.95 + fade * 0.05);
-      }
+      });
+      const helix = new THREE.CatmullRomCurve3(Array.from({length:33}, (_,i)=>{
+        const t = i/32, angle = tau*t*1.45, r = 0.04+0.13*Math.sin(t*Math.PI);
+        return new THREE.Vector3(Math.cos(angle)*r, t*2.2, Math.sin(angle)*r);
+      }));
+      const stemGeo = new THREE.TubeGeometry(helix, 42, 0.036, 5);
+      const stemMat = material(0xfff4d0, 0.8);
+      const seal = pattern('#fde68a'), poolMap = this.lunarTexture((ctx,tau)=>{
+        const g=ctx.createRadialGradient(0,0,4,0,0,126);
+        g.addColorStop(0,'#fffbea'); g.addColorStop(0.45,'#fde047'); g.addColorStop(0.72,'#f59e0bac'); g.addColorStop(1,'#f59e0b00');
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,126,0,tau); ctx.fill();
+      });
+      const cages = Array.from({length:3}, () => {
+        const body = new THREE.Group();
+        root.add(body);
+        const cup = this.lunarPlane(crown, 2.32);
+        cup.position.y = 2.75;
+        const pool = this.lunarPlane(poolMap, 2.35);
+        pool.rotation.x = -Math.PI/2; pool.position.y = 0.13;
+        body.add(cup, pool);
+        const stem = mesh(body, stemGeo, stemMat);
+        return { body, stem, cup, seal: ring(seal, 0.4), pulse: ring(seal, 0, 0.11) };
+      });
+      const petals = this.lunarTexture((ctx,tau) => {
+        ctx.shadowColor='#86efac'; ctx.shadowBlur=18;
+        ctx.fillStyle='#99f6e4a0'; ctx.strokeStyle='#fffde7'; ctx.lineWidth=4;
+        ctx.rotate(Math.PI/4);
+        for(let i=0;i<4;i++){
+          ctx.rotate(tau/4);
+          ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-66,62,0,109);
+          ctx.quadraticCurveTo(66,62,0,0);ctx.fill();ctx.stroke();
+        }
+        ctx.fillStyle='#fffde7';ctx.beginPath();ctx.arc(0,0,22,0,tau);ctx.fill();
+      });
+      const orb = mesh(root, new THREE.SphereGeometry(0.19,12,8), material(0xf0fdfa));
+      const halo = this.lunarPlane(glow, 1.85), flash = this.lunarPlane(glow, 3.55);
+      halo.material.color.setHex(0x5eead4); flash.material.color.setHex(0x99f6e4);
+      root.add(halo, flash);
+      return {
+        cloud, arcs, bolt, cages, gems, dummy: new THREE.Object3D(), color: new THREE.Color(),
+        orb, halo, flash, flower: ring(petals, 1, 0.18),
+        ribbon: this.createMoonLine(18, 0x5eead4), thread: this.createMoonLine(18, 0xf8fafc),
+        field: ring(ice, 0, 0.055), warning: ring(thunder, 1, 0.12), wave: ring(ice, 1, 0.13),
+        thunder, dew
+      };
+    }
 
-      for (const [id, g] of this.trapMeshes.entries()) {
-        if (!aliveIds.has(id)) {
-          this.trapGroup.remove(g);
-          this.trapMeshes.delete(id);
+    addLunarGem(x, y, z, width, height, angle, color) {
+      const { gems, dummy, color: tint } = this.lunarFX;
+      dummy.position.set(x, y, z);
+      dummy.scale.set(width, height, width);
+      dummy.rotation.set(0, angle, 0);
+      dummy.updateMatrix();
+      gems.setMatrixAt(gems.count, dummy.matrix);
+      gems.setColorAt(gems.count++, tint.setHex(color));
+    }
+
+    syncCrystalTraps(traps) {
+      const { cages } = this.lunarFX;
+      for (let i = 0; i < cages.length; i++) {
+        const { seal, body, pulse, stem, cup } = cages[i], trap = traps[i];
+        body.visible = seal.visible = pulse.visible = !!trap;
+        if (!trap) continue;
+        const { x, z } = worldTo3D(trap.x, trap.y);
+        const radius = trap.radius / PX_PER_UNIT, t = trap.age;
+        body.position.set(x, 0, z);
+        stem.rotation.y = t + trap.phase;
+        cup.rotation.y = Math.atan2(this.camera.position.x-x, this.camera.position.z-z)+0.38*Math.sin(trap.phase+t);
+        cup.rotation.x = -0.32;
+        cup.position.y = 2.75 + 0.07*Math.sin(3*t);
+        seal.position.set(x, 0.08, z);
+        seal.scale.setScalar(radius);
+        for (let j=0; j<7; j++) {
+          const a = trap.phase + j*Math.PI*2/7;
+          this.addLunarGem(x+0.38*Math.cos(a), 0.19, z+0.38*Math.sin(a), 0.18,
+            0.23 + 0.09*(j%3), a, j%2 ? 0xfde047 : 0xf59e0b);
         }
+        const phase = (t % 2.5) / 1.12;
+        pulse.visible = phase < 1;
+        if (!pulse.visible) continue;
+        pulse.position.set(x, 0.11, z);
+        const r = radius * (0.12 + 0.88*phase);
+        pulse.scale.setScalar(r);
+        pulse.material.opacity = 1 - phase;
+        for (let j = 0; j < 9; j++) {
+          const a = trap.phase + t*0.3 + j*Math.PI*2/9;
+          const size = 0.09*(1-phase);
+          this.addLunarGem(x+r*Math.cos(a), 0.2+Math.sin(phase*Math.PI), z+r*Math.sin(a),
+            size, size*2, a, j%2 ? 0xfde68a : 0xfffbea);
+        }
+      }
+    }
+
+    createMoonLine(count, color) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count*3), 3));
+      const mat = new THREE.LineBasicMaterial({ color, transparent: true, depthWrite: false });
+      mat.userData.outlineParameters = { visible: false };
+      const line = new THREE.Line(geo, mat);
+      line.frustumCulled = false;
+      this.trapGroup.add(line);
+      return line;
+    }
+
+    syncDew(zone, lastBloom) {
+      const { orb, halo, flash, thread, ribbon, flower } = this.lunarFX;
+      const flying = zone?.meta.type === 'bloom' && !zone.struck;
+      orb.visible = halo.visible = flash.visible = thread.visible = ribbon.visible = !!flying;
+      if (flying) {
+        const a = worldTo3D(zone.fromX,zone.fromY), b = worldTo3D(zone.x,zone.y);
+        const u = zone.age/zone.meta.delay;
+        const dx = b.x-a.x, dz = b.z-a.z, length = Math.hypot(dx,dz) || 1;
+        const tail = ribbon.geometry.attributes.position, silver = thread.geometry.attributes.position;
+        for (let i=0; i<tail.count; i++) {
+          const v = Math.max(0, u-0.29*(1-i/(tail.count-1)));
+          const bend = Math.sin(v*Math.PI);
+          const x = a.x + dx*v - dz/length*bend, z = a.z + dz*v + dx/length*bend;
+          const y = 2.4*(1-v) + 2.1*bend + 0.16;
+          tail.setXYZ(i,x,y,z);
+          silver.setXYZ(i,x,y+0.13*Math.sin((u-v)*10),z);
+        }
+        tail.needsUpdate = silver.needsUpdate = true;
+        orb.position.fromBufferAttribute(tail, tail.count-1);
+        halo.position.copy(orb.position); halo.quaternion.copy(this.camera.quaternion);
+        flash.position.set(a.x,2.3,a.z); flash.quaternion.copy(this.camera.quaternion);
+        flash.material.opacity = Math.max(0,1-u*4);
+      }
+      const bloom = zone?.meta.type === 'bloom' && zone.struck ? zone : lastBloom;
+      flower.visible = !!bloom;
+      if (!bloom) return;
+      const {x,z} = worldTo3D(bloom.x,bloom.y);
+      const phase = Math.max(0,(bloom.age-bloom.meta.delay)/0.55);
+      flower.position.set(x,0.18,z);
+      flower.scale.setScalar(1.5+2.5*Math.sqrt(phase));
+      flower.material.opacity = 1-phase;
+      for (let j=0;j<10;j++) {
+        const a = j*Math.PI/5, r = 0.6+phase*3;
+        this.addLunarGem(x+r*Math.cos(a),0.3+phase*(1+j%3),z+r*Math.sin(a),
+          0.055*(1-phase),0.14*(1-phase),a,j%2 ? 0xf0fdfa : 0x99f6e4);
+      }
+    }
+
+    syncLunarEffects(state, p, c, dt) {
+      const fx = this.lunarFX || (this.lunarFX = this.createLunarEffects());
+      const { gems, field, cloud, bolt, warning, wave } = fx;
+      const t = state.timeElapsed || 0, active = state.activeDebuff;
+      gems.count = 0;
+      this.syncCrystalTraps(state.crystalTraps);
+      this.syncDew(state.lunarZone, state.lastBloom);
+      field.visible = !!state.interferenceWarned;
+      if (field.visible) {
+        const progress = 1 - (state.interferenceInterval - state.interferenceTimer)/1.6;
+        field.position.set(c.x, 0.055, c.z);
+        field.scale.setScalar(2 + 3.3*progress);
+        field.rotation.y = -t*0.3;
+        field.material.opacity = 0.13*progress;
+      }
+      if (active?.type === 'electro') {
+        const follow = cloud.visible ? 1 - Math.exp(-7*dt) : 1;
+        cloud.visible = true;
+        cloud.position.x += (p.x - cloud.position.x)*follow;
+        cloud.position.z += (p.z - cloud.position.z)*follow;
+        cloud.position.y = 4.6 + 0.09*Math.sin(t*4);
+        cloud.quaternion.copy(this.camera.quaternion);
+        cloud.scale.setScalar(Math.min(1, (active.duration-active.remaining)*4));
+        fx.arcs.position.x = 0.23*Math.sin(t*2);
+        fx.arcs.rotation.z = 0.1*Math.cos(t*2);
+      } else cloud.visible = false;
+      const zone = state.lunarZone;
+      warning.visible = wave.visible = !!zone;
+      bolt.visible = false;
+      if (zone) {
+        const { x, z } = worldTo3D(zone.x, zone.y);
+        const electro = zone.meta.type === 'electro';
+        const r = zone.meta.radius / PX_PER_UNIT;
+        const charge = Math.min(1, zone.age / zone.meta.delay);
+        const burst = Math.max(0, (zone.age - zone.meta.delay) / 0.55);
+        warning.material.map = electro ? fx.thunder : fx.dew;
+        warning.position.set(x, 0.12, z);
+        warning.scale.setScalar(r);
+        warning.rotation.y = zone.age*0.64;
+        warning.material.opacity = (0.58 + 0.26*charge)*(1-burst);
+        wave.position.set(x, 0.13, z);
+        wave.scale.setScalar(zone.struck ? r*(0.08 + burst) : 0.5 + 4.5*(1-charge));
+        wave.material.opacity = 1-burst;
+        if (zone.struck && electro) {
+          bolt.visible = true;
+          bolt.position.set(x,0,z);
+          bolt.rotation.y = burst*13;
+          bolt.children[0].material.opacity = 0.55*(1-burst);
+          bolt.children[1].material.opacity = 0.62*(1-burst);
+          bolt.children[2].material.opacity = 1-burst;
+        }
+      }
+      gems.visible = gems.count > 0;
+      if (gems.visible) {
+        gems.instanceMatrix.needsUpdate = true;
+        gems.instanceColor.needsUpdate = true;
       }
     }
 
@@ -3699,7 +3957,7 @@
       for (const b of state.dialogBubbles) {
         const entity = b.who === 'player' ? state.player : state.columbina;
         const p3 = worldTo3D(entity.x, entity.y);
-        const headY = b.who === 'player' ? 4.15 : 4.85;
+        const headY = b.who === 'player' ? (state.activeDebuff?.type === 'electro' ? 5.4 : 4.15) : 4.85;
         const sc = this.projectToScreen(p3.x, headY, p3.z);
         if (!sc.visible) continue;
 
@@ -3790,16 +4048,6 @@
       this.time += dt;
       this.zoom += (this.targetZoom - this.zoom) * (1 - Math.exp(-10 * dt));
 
-      if (state.obstacles) this.syncObstacles(state.obstacles);
-
-      // 旋转古月石柱虹彩新月环与月珠，并动态驱动发光蓝花海（危机染红！）
-      if (this.clockworkPillars) {
-        for (const p of this.clockworkPillars) {
-          p.gearRing.rotation.y += dt * p.spin * 1.4;
-          p.crystal.rotation.y += dt * 1.1;
-          p.crystal.position.y = 3.35 + Math.sin(this.time * 2.1 + p.spin * 10) * 0.14;
-        }
-      }
       if (this.obstacleGroups) {
         for (const og of this.obstacleGroups) {
           if (og.halo) og.halo.rotation.z += dt * 0.9;
@@ -3906,8 +4154,9 @@
         if (title) sandActor.root.position.set(teaX+seatX,hover,teaZ);
         else sandActor.root.position.set(p3.x, 0, p3.z);
         const speedMag = Math.hypot(p.vx || 0, p.vy || 0);
-        sandActor.baseRing.visible = !title;
-        if (sandActor.magnetRing) sandActor.magnetRing.visible = !title;
+        if (sandActor.magnetRing) {
+          sandActor.magnetRing.visible = !title && state.pickups.some(item => item.magnetized);
+        }
         if (title) sandActor.facingAngle = party ? -1.23 : 1.98;
         else if (leavingTitle) sandActor.facingAngle = Math.atan2(p.facingX,p.facingY);
         else if (speedMag > 6) {
@@ -3921,11 +4170,7 @@
             sandActor.modelWrap.visible = !(p.invulnTimer > 0 && Math.floor(this.time * 16) % 2 === 0);
           }
         }
-        if (sandActor.standeeGroup.visible) {
-          sandActor.standeeGroup.rotation.y = Math.atan2(this.camera.position.x - p3.x, this.camera.position.z - p3.z);
-        }
         const isRiding = (p.benchTimer || 0) > 0;
-        sandActor.baseRing.rotation.z = -this.time * (isRiding ? 2.1 : 0.9);
         if (sandActor.magnetRing) sandActor.magnetRing.rotation.z += dt * 0.22;
 
         // 驱动「发条浮环（凳子.pmx）」显隐、旋转、斜向星轨与右侧金色剩余时间弧条
@@ -3966,16 +4211,11 @@
       const colActor = this.actors.columbina;
       if (colActor) {
         colActor.root.position.set(c3.x, party ? -.36-hover : title ? .54 : 0, c3.z);
-        colActor.baseRing.visible = mode!=='title';
         const targetYaw = Math.atan2(p3.x - c3.x, p3.z - c3.z);
-        colActor.facingAngle = party ? 1.23 : title ? -.81 : leavingTitle ? targetYaw : lerpAngle(colActor.facingAngle, targetYaw, 1 - Math.exp(-10 * dt));
+        colActor.facingAngle = party ? 1.23 : title ? -.81 : leavingTitle || state.portalTrail?.age < 0.08 ? targetYaw : lerpAngle(colActor.facingAngle, targetYaw, 1 - Math.exp(-10 * dt));
         if (colActor.modelWrap) {
           colActor.modelWrap.rotation.y = colActor.facingAngle;
         }
-        if (colActor.standeeGroup.visible) {
-          colActor.standeeGroup.rotation.y = Math.atan2(this.camera.position.x - c3.x, this.camera.position.z - c3.z);
-        }
-        colActor.baseRing.rotation.z = this.time * 1.1;
         this.columbinaLight.position.set(c3.x, 2.5, c3.z);
 
         // 驱动「哥伦比娅电光紫月矩力花海轨迹」16 槽轻量环形队列（仅祈月花变紫，停留约 1.8s）
@@ -4045,38 +4285,7 @@
       }
 
       // 月距力传送门
-      if (state.portalPair) {
-        const a3 = worldTo3D(state.portalPair.a.x, state.portalPair.a.y);
-        const b3 = worldTo3D(state.portalPair.b.x, state.portalPair.b.y);
-        this.portalA.visible = true;
-        this.portalB.visible = true;
-        this.portalA.position.set(a3.x, 0, a3.z);
-        this.portalB.position.set(b3.x, 0, b3.z);
-        this.portalA.userData.outer.rotation.z = this.time * 2.4;
-        this.portalB.userData.outer.rotation.z = -this.time * 2.4;
-        this.portalA.rotation.y = Math.atan2(this.camera.position.x - a3.x, this.camera.position.z - a3.z);
-        this.portalB.rotation.y = Math.atan2(this.camera.position.x - b3.x, this.camera.position.z - b3.z);
-      } else {
-        this.portalA.visible = false;
-        this.portalB.visible = false;
-      }
-
-      // 伏击传送门预警
-      if (state.ambushPortal) {
-        const f3 = worldTo3D(state.ambushPortal.fromX, state.ambushPortal.fromY);
-        const t3 = worldTo3D(state.ambushPortal.toX, state.ambushPortal.toY);
-        this.ambushTarget.visible = true;
-        this.ambushTarget.position.set(t3.x, 0, t3.z);
-        this.ambushArch.userData.outer.rotation.z = this.time * 5.0;
-        const posAttr = this.ambushLine.geometry.attributes.position;
-        posAttr.setXYZ(0, f3.x, 1.8, f3.z);
-        posAttr.setXYZ(1, t3.x, 0.25, t3.z);
-        posAttr.needsUpdate = true;
-        this.ambushLine.visible = true;
-      } else {
-        this.ambushTarget.visible = false;
-        this.ambushLine.visible = false;
-      }
+      this.syncPortals(state, c3);
 
       // 拖拽指示圈
       if (state.pointerGuide && state.pointerGuide.active) {
@@ -4089,7 +4298,8 @@
 
       this.syncPickups(state.pickups || []);
       this.syncMoonSpirits(state.moonSpirits || [], dt);
-      this.syncCrystalTraps(state.crystalTraps || []);
+      this.trapGroup.visible = !title;
+      if (!title) this.syncLunarEffects(state, p3, c3, dt);
       this.syncTransientFX(state);
 
       // 45° 斜俯视角跟随摄像机（基于真实 dt 的指数阻尼 + 0.82 大场地跟随 + 动态阴影追踪）
@@ -4167,15 +4377,20 @@
         this.camera.position.y += (Math.random() - 0.5) * amp;
       }
       this.camera.lookAt(this.camLook);
+      // 按最终相机位置转向。软凳与月床的高度均为世界坐标。
+      for (const actor of [sandActor, colActor]) {
+        if (!actor?.standeeGroup.visible) continue;
+        const sign = actor.standeeGroup, pos = actor.root.position;
+        const seat = actor === colActor && !party ? 2.96 : 1.16;
+        sign.position.y = title ? seat - pos.y - sign.userData.bottom : 0;
+        sign.rotation.y = Math.atan2(this.camera.position.x - pos.x, this.camera.position.z - pos.z);
+      }
 
       for (const h of this.spiritMeshes.values()) h.detectRing.visible = mode !== 'title';
       this.pickupGroup.visible = mode !== 'title';
       this.breeze.value = this.time;
       this.animateGarden(this.time,title,title ? this.reverseView : 0,party);
       this.scene.fog.density=mode==='title' ? .016 : .0068;
-      if (this.clockworkPillars) {
-        for (const pillar of this.clockworkPillars) pillar.group.visible = mode !== 'title';
-      }
       if (this.effect && this.quality >= 2 && mode !== 'title') {
         this.effect.render(this.scene, this.camera);
       } else {

@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.4》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.0.5》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
@@ -42,7 +42,7 @@
       modelKey: 'sandrone',
       name: '桑多涅',
       title: '「木偶」· 奇械师',
-      avatar: 'assets/sandrone_avatar.png?v=5.0.4',
+      avatar: 'assets/sandrone_avatar.png?v=5.0.5',
       enabled: true,
       speedMult: 1.0,
       dashCooldown: 2.2,
@@ -168,14 +168,14 @@
   };
 
   const AVATAR_ASSETS = {
-    sandroneNormal: 'assets/sandrone_avatar.png?v=5.0.4',
-    sandroneIdea: 'assets/sandrone_idea.png?v=5.0.4',
-    sandroneAngry: 'assets/sandrone_angry.png?v=5.0.4',
-    colNormal: 'assets/columbina_avatar.png?v=5.0.4',
-    colSing: 'assets/columbina_sing.png?v=5.0.4',
-    colBonk: 'assets/columbina_bonk.png?v=5.0.4',
-    goCaught: 'assets/gameover_caught.png?v=5.0.4',
-    goPoke: 'assets/gameover_poke.png?v=5.0.4'
+    sandroneNormal: 'assets/sandrone_avatar.png?v=5.0.5',
+    sandroneIdea: 'assets/sandrone_idea.png?v=5.0.5',
+    sandroneAngry: 'assets/sandrone_angry.png?v=5.0.5',
+    colNormal: 'assets/columbina_avatar.png?v=5.0.5',
+    colSing: 'assets/columbina_sing.png?v=5.0.5',
+    colBonk: 'assets/columbina_bonk.png?v=5.0.5',
+    goCaught: 'assets/gameover_caught.png?v=5.0.5',
+    goPoke: 'assets/gameover_poke.png?v=5.0.5'
   };
 
   function savePosition(actor) {

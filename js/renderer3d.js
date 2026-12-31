@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.4》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.0.5》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -24,7 +24,7 @@
       targetHeight: 3.35,
       yOffset: 0.0,
       mode: 'run',
-      fallbackImg: 'assets/sandrone_standee.png?v=5.0.4',
+      fallbackImg: 'assets/sandrone_standee.png?v=5.0.5',
       ringColor: 0x7dd3fc,
       emissiveTint: 0x1e2436,
       emissiveIntensity: 0.22
@@ -35,7 +35,7 @@
       targetHeight: 3.45,
       yOffset: 0.62,
       mode: 'float',
-      fallbackImg: 'assets/columbina_avatar.png?v=5.0.4',
+      fallbackImg: 'assets/columbina_avatar.png?v=5.0.5',
       ringColor: 0xf06595,
       emissiveTint: 0x26162c,
       emissiveIntensity: 0.24
@@ -2374,24 +2374,24 @@
         // 桑多涅：符合人体力学的自然跑步（后蹬滞后屈膝 + 手肘绕 Y 轴前屈！）
         const breath = Math.sin(t * 2.4) * 0.032;
         if (isRiding) {
-          // 统一使用实机图一优雅坐姿（左手轻托下巴、右手轻搭膝上、双腿并拢微前伸绷脚尖）
+          // 还原官方 360° 实机优雅翘腿坐姿（左手轻托下巴、右手轻搭腿上、右腿优雅叠翘在左腿上并轻绷脚尖）
           this.setBoneOffsetY(actor, 'センター', 0, posA);
           this.setBoneOffsetY(actor, 'グルーブ', -3.50 + Math.sin(t * 3.0) * 0.22, posA);
-          this.setBoneEuler(actor, '下半身', 0.04, 0.24, 0, a);
-          this.setBoneEuler(actor, '上半身', -0.04 + breath * 0.35, -0.18, 0, a);
-          this.setBoneEuler(actor, '上半身2', -0.02, -0.06, 0, a);
-          this.setBoneEuler(actor, '首', 0.02, -0.04, 0.05, a);
-          this.setBoneEuler(actor, '頭', 0.02, -0.08, 0.08, a);
+          this.setBoneEuler(actor, '下半身', 0.04, -0.14, 0, a);
+          this.setBoneEuler(actor, '上半身', -0.04 + breath * 0.35, 0.10, 0, a);
+          this.setBoneEuler(actor, '上半身2', -0.02, 0.04, 0, a);
+          this.setBoneEuler(actor, '首', 0.02, -0.02, 0.05, a);
+          this.setBoneEuler(actor, '頭', 0.02, -0.04, 0.08, a);
           this.setBoneEuler(actor, '左腕', -0.88, 0.22, -0.35, a);
-          this.setBoneEuler(actor, '右腕', -0.42, -0.18, 0.58, a);
+          this.setBoneEuler(actor, '右腕', -0.44, -0.14, 0.56, a);
           this.setBoneEuler(actor, '左ひじ', 0, -1.75, 0, a);
-          this.setBoneEuler(actor, '右ひじ', 0, 0.72, 0, a);
-          this.setLegEuler(actor, '左', '足', -1.12, 0.08, 0.08, a);
-          this.setLegEuler(actor, '右', '足', -1.02, -0.06, -0.06, a);
-          this.setLegEuler(actor, '左', 'ひざ', 0.94, 0, 0, a);
-          this.setLegEuler(actor, '右', 'ひざ', 1.04, 0, 0, a);
-          this.setLegEuler(actor, '左', '足首', 0.44, 0, 0, a);
-          this.setLegEuler(actor, '右', '足首', 0.44, 0, 0, a);
+          this.setBoneEuler(actor, '右ひじ', 0, 0.78, 0, a);
+          this.setLegEuler(actor, '左', '足', -1.02, -0.06, -0.03, a);
+          this.setLegEuler(actor, '右', '足', -1.42, 0.26, 0.12, a);
+          this.setLegEuler(actor, '左', 'ひざ', 1.02, 0, 0.04, a);
+          this.setLegEuler(actor, '右', 'ひざ', 1.36, 0, -0.20, a);
+          this.setLegEuler(actor, '左', '足首', 0.44, 0, 0.04, a);
+          this.setLegEuler(actor, '右', '足首', 0.46 + Math.sin(t * 2.6) * 0.04, 0, -0.06, a);
         } else if (isDashing) {
           this.setBoneOffsetY(actor, 'センター', 0.14, posA);
           this.setBoneOffsetY(actor, 'グルーブ', 0.28, posA);

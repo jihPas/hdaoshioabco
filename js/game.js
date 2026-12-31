@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.3》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.0.4》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与新版月感电(-22%) / 月结晶(3个2.5m/10s陷阱, -30% 3s) / 月绽放(8s 冲刺CD恢复-25%)。
@@ -42,7 +42,7 @@
       modelKey: 'sandrone',
       name: '桑多涅',
       title: '「木偶」· 奇械师',
-      avatar: 'assets/sandrone_avatar.png',
+      avatar: 'assets/sandrone_avatar.png?v=5.0.4',
       enabled: true,
       speedMult: 1.0,
       dashCooldown: 2.2,
@@ -167,6 +167,17 @@
     }
   };
 
+  const AVATAR_ASSETS = {
+    sandroneNormal: 'assets/sandrone_avatar.png?v=5.0.4',
+    sandroneIdea: 'assets/sandrone_idea.png?v=5.0.4',
+    sandroneAngry: 'assets/sandrone_angry.png?v=5.0.4',
+    colNormal: 'assets/columbina_avatar.png?v=5.0.4',
+    colSing: 'assets/columbina_sing.png?v=5.0.4',
+    colBonk: 'assets/columbina_bonk.png?v=5.0.4',
+    goCaught: 'assets/gameover_caught.png?v=5.0.4',
+    goPoke: 'assets/gameover_poke.png?v=5.0.4'
+  };
+
   function savePosition(actor) {
     actor.prevX = actor.x;
     actor.prevY = actor.y;
@@ -196,6 +207,14 @@
       this.astarGen = 1;
       this.nextSpiritId = 1;
       this.records = this.loadRecords();
+      this.lastPlayerAvatar = AVATAR_ASSETS.sandroneNormal;
+      this.lastColAvatar = AVATAR_ASSETS.colNormal;
+      if (typeof Image === 'function') {
+        for (const url of Object.values(AVATAR_ASSETS)) {
+          const img = new Image();
+          img.src = url;
+        }
+      }
 
       this.keys = new Set();
       this.pointer = { active: false, worldX: WORLD_W * 0.5, worldY: WORLD_H * 0.5 };
@@ -259,6 +278,8 @@
         hudLeft: document.querySelector('#hud .hud-left'),
         hudCenter: document.querySelector('#hud .hud-center'),
         hudRight: document.querySelector('#hud .hud-right'),
+        hudPlayerAvatar: document.querySelector('#hud .player-avatar'),
+        hudColAvatar: document.querySelector('#hud .columbina-avatar'),
         hudHp: document.getElementById('hud-hp'),
         hudDashBox: document.getElementById('hud-dash-box'),
         hudDashTitle: document.getElementById('hud-dash-title'),
@@ -315,6 +336,7 @@
         recTriad: document.getElementById('rec-lunartriad'),
         goRank: document.getElementById('go-rank-badge'),
         goQuote: document.querySelector('#screen-gameover .go-quote'),
+        goSticker: document.getElementById('go-sticker'),
         goDiff: document.getElementById('go-diff'),
         goTime: document.getElementById('go-time'),
         goNewRecord: document.getElementById('go-new-record'),
@@ -823,8 +845,18 @@
     bindGardenControls() {
       const view = document.getElementById('garden-view');
       const renderer = this.renderer;
+      renderer.menuView = {yaw:0, angle:.07, zoom:renderer.zoom};
+      const resetView = v => {
+        const turn=2*Math.PI;
+        v.yaw=Math.round(v.yaw/turn)*turn;
+        v.angle=.07;
+        if (v===renderer.gardenView) v.distance=renderer.menuDistance(this.state.titleScene,1);
+        else v.zoom=1;
+      };
+      document.getElementById('garden-reset').onclick = () => resetView(renderer.gardenView);
       document.getElementById('garden-open').onclick = () => {
-        renderer.gardenView = { yaw:0, angle:0.06, distance:39 };
+        const {yaw,angle,zoom}=renderer.menuView;
+        renderer.gardenView = {yaw,angle,distance:renderer.menuDistance(this.state.titleScene,zoom)};
         this.dom.screenTitle.classList.add('hidden');
         view.classList.remove('hidden');
       };
@@ -836,23 +868,35 @@
       for (const [id,step] of [['near',-3],['far',3]]) {
         document.getElementById('garden-'+id).onclick = () => {
           const v=renderer.gardenView;
-          v.distance=Math.max(13,Math.min(45,v.distance+step));
+          v.distance=Math.max(5,Math.min(45,v.distance+step));
         };
       }
-      let x,y;
-      view.onpointerdown = e => {
-        if(e.target.closest('button')) return;
-        view.setPointerCapture(e.pointerId);
-        x=e.clientX; y=e.clientY;
-      };
-      view.onpointermove = e => {
-        if(!view.hasPointerCapture(e.pointerId)) return;
-        const v=renderer.gardenView;
-        if (!v) return;
-        v.yaw=Math.max(-.93,Math.min(.93,v.yaw-(e.clientX-x)*.005));
-        v.angle=Math.max(-.08,Math.min(1.16,v.angle+(e.clientY-y)*.005));
-        x=e.clientX; y=e.clientY;
-      };
+      // 仅在实际背景上捕获指针，保留菜单与画质选择的原生交互。
+      for (const surface of [renderer.canvas, view]) {
+        let x,y,drag;
+        const current = () => surface === view ? renderer.gardenView : renderer.menuView;
+        surface.addEventListener('pointerdown', e => {
+          if (this.mode !== 'title' || e.target !== surface || !e.isPrimary || e.button !== 0 || !current()) return;
+          surface.setPointerCapture(e.pointerId);
+          drag=e.pointerId;
+          x=e.clientX; y=e.clientY;
+        });
+        surface.addEventListener('lostpointercapture', e => {
+          if (drag === e.pointerId) drag=null;
+        });
+        surface.addEventListener('pointermove', e => {
+          const v=current();
+          if (drag !== e.pointerId || this.mode !== 'title' || !v) return;
+          v.yaw -= (e.clientX-x)*Math.PI*2/Math.max(520,surface.clientWidth);
+          v.angle=Math.max(-.15,Math.min(1.22,v.angle+(e.clientY-y)*.005));
+          x=e.clientX; y=e.clientY;
+        });
+        surface.addEventListener('dblclick', e => {
+          const v=current();
+          if (this.mode !== 'title' || e.target !== surface || !v) return;
+          resetView(v);
+        });
+      }
       const select=document.getElementById('garden-quality');
       this.autoQuality=true;
       select.onchange=()=>{
@@ -1055,7 +1099,9 @@
     }
 
     initPreviewState() {
+      if (this.renderer.menuView) Object.assign(this.renderer.menuView,{yaw:0,angle:.07});
       this.state = {
+        titleScene: Math.random() < .5 ? 'moonbed' : 'teaparty',
         difficulty: this.selectedDifficulty,
         obstacles: this.obstacles,
         timeElapsed: 0,
@@ -2617,6 +2663,9 @@
       this.syncMobileControlsVisibility();
       this.dom.goRank.textContent = `称号：${rank}`;
       if (this.dom.goQuote) this.dom.goQuote.textContent = this.pickLine(DIALOGUE_POOLS.gameOver);
+      if (this.dom.goSticker) {
+        this.dom.goSticker.src = Math.random() < 0.7 ? AVATAR_ASSETS.goCaught : AVATAR_ASSETS.goPoke;
+      }
       this.dom.goDiff.textContent = st.cfg.name;
       this.dom.goTime.textContent = this.formatTime(st.timeElapsed);
       this.dom.goNewRecord.classList.toggle('hidden', !isNew);
@@ -2793,6 +2842,21 @@
         if (st.ambushPortal) setText(this.dom.hudPortalText, '月距跃迁门：蓄力锁定中！');
         else if (st.portalPair && st.portalPair.cooldown > 0) setText(this.dom.hudPortalText, `月距双生门：重塑中 (${st.portalPair.cooldown.toFixed(1)}s)`);
         else setText(this.dom.hudPortalText, '月距力传送门：活跃');
+      }
+
+      // 局内 HUD 官方情绪头像按需切换（状态变化时才改 src）
+      const pUpset = p.invulnTimer > 0.2 || p.spiritSlowTimer > 0 || p.crystalSlowTimer > 0 || Boolean(st.activeDebuff);
+      const pIdea = p.benchTimer > 0 || Boolean(st.polarDomain) || p.gearCharges >= 3;
+      const nextPlayerAvatar = pUpset ? AVATAR_ASSETS.sandroneAngry : (pIdea ? AVATAR_ASSETS.sandroneIdea : AVATAR_ASSETS.sandroneNormal);
+      if (this.dom.hudPlayerAvatar && this.lastPlayerAvatar !== nextPlayerAvatar) {
+        this.lastPlayerAvatar = nextPlayerAvatar;
+        this.dom.hudPlayerAvatar.src = nextPlayerAvatar;
+      }
+      const cSing = Boolean(st.ambushPortal) || Boolean(c.channeling) || (st.cfg.enableInterference && (st.interferenceInterval - st.interferenceTimer) <= 2.2);
+      const nextColAvatar = c.stunTimer > 0 ? AVATAR_ASSETS.colBonk : (cSing ? AVATAR_ASSETS.colSing : AVATAR_ASSETS.colNormal);
+      if (this.dom.hudColAvatar && this.lastColAvatar !== nextColAvatar) {
+        this.lastColAvatar = nextColAvatar;
+        this.dom.hudColAvatar.src = nextColAvatar;
       }
     }
 

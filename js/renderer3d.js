@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.0.3》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.0.4》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -24,7 +24,7 @@
       targetHeight: 3.35,
       yOffset: 0.0,
       mode: 'run',
-      fallbackImg: 'assets/sandrone_standee.png',
+      fallbackImg: 'assets/sandrone_standee.png?v=5.0.4',
       ringColor: 0x7dd3fc,
       emissiveTint: 0x1e2436,
       emissiveIntensity: 0.22
@@ -35,7 +35,7 @@
       targetHeight: 3.45,
       yOffset: 0.62,
       mode: 'float',
-      fallbackImg: 'assets/columbina_avatar.png',
+      fallbackImg: 'assets/columbina_avatar.png?v=5.0.4',
       ringColor: 0xf06595,
       emissiveTint: 0x26162c,
       emissiveIntensity: 0.24
@@ -489,7 +489,7 @@
     return geo;
   }
 
-  function createPrayerFlowerCupGeometry() {
+  function createPrayerFlowerCupGeometry(soft=false) {
     // 柔和敞口祈月花铃轮廓（底部收细、花口外翻微卷，五瓣卷边）
     const pts = [
       new THREE.Vector2(0.036, -0.13),
@@ -499,16 +499,43 @@
       new THREE.Vector2(0.37, 0.142),
       new THREE.Vector2(0.405, 0.132)
     ];
-    const geo = new THREE.LatheGeometry(pts, 20);
+    const geo = new THREE.LatheGeometry(pts, soft ? 40 : 20);
     const pos = geo.attributes.position;
     for (let i=0; i<pos.count; i++) {
       const x=pos.getX(i), z=pos.getZ(i), y=pos.getY(i);
       const fold=Math.cos(5*Math.atan2(x,z)), tip=Math.min(1,Math.hypot(x,z)/0.405)**2;
-      const r=1+tip*(0.16*fold-0.09);
-      pos.setXYZ(i,x*r,y+tip*(0.074*fold+0.035),z*r);
+      const r=1+tip*((soft ? .095 : .16)*fold-.09);
+      pos.setXYZ(i,x*r,y+tip*((soft ? .046 : .074)*fold+.035),z*r);
     }
     geo.computeVertexNormals();
     return geo;
+  }
+
+  // 展示镜头只需要微风。用花冠纵向 UV 描出浅色花心和半透感的薄边，省去对局水痕采样。
+  function createPortraitPetals(breeze) {
+    const mat=new THREE.MeshStandardMaterial({
+      color:0x124386, roughness:.78, side:THREE.DoubleSide
+    });
+    mat.userData.outlineParameters={visible:false};
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.uBreeze=breeze;
+      shader.vertexShader='uniform float uBreeze; varying vec2 vPetal;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 origin=instanceMatrix[3].xz;
+        float phase=dot(origin,vec2(.78,.39));
+        transformed.x+=.036*uv.y*sin(uBreeze*1.7+phase);
+        vPetal=vec2(uv.y,.5+.5*sin(phase*2.3));`);
+      shader.fragmentShader='varying vec2 vPetal;\n'+shader.fragmentShader.replace(
+        '#include <output_fragment>',`
+        float lip=smoothstep(.61,1.,vPetal.x);
+        float center=1.-smoothstep(.17,.72,vPetal.x);
+        vec3 moon=mix(vec3(.023,.088,.30),vec3(.029,.26,.49),vPetal.y);
+        outgoingLight=outgoingLight*.56+moon+vec3(.09,.18,.21)*lip;
+        if(!gl_FrontFacing) outgoingLight+=vec3(.18,.46,.54)*center;
+        #include <output_fragment>`);
+    };
+    return mat;
   }
 
   function applyNacreFresnel(mat, cacheKey) {
@@ -654,15 +681,24 @@
       this.resize();
       window.addEventListener('resize', () => this.resize());
       window.addEventListener('wheel', (e) => {
-        if (e.ctrlKey) return;
+        if (e.ctrlKey || e.target.closest?.('button, select, .title-dock')) return;
         if (this.gardenView) {
           const v=this.gardenView;
-          v.distance=Math.max(13,Math.min(45,v.distance+Math.sign(e.deltaY)*2));
+          v.distance=Math.max(5,Math.min(45,v.distance+Math.sign(e.deltaY)*2));
           return;
         }
         const delta = Math.sign(e.deltaY) * 0.1;
+        if (this.wasTitle && this.menuView) {
+          const minZoom=5/this.menuDistance(this.previewScene,1);
+          this.menuView.zoom=THREE.MathUtils.clamp(this.menuView.zoom+delta,minZoom,1.48);
+          return;
+        }
         this.targetZoom = Math.max(0.42, Math.min(1.48, this.targetZoom + delta));
       }, { passive: true });
+    }
+
+    menuDistance(scene,zoom) {
+      return Math.max(5,(scene==='teaparty' ? 10.4 : 12.4)*zoom);
     }
 
     initThree() {
@@ -710,6 +746,7 @@
       const hemi = new THREE.HemisphereLight(0xdcebff, 0x1e2545, 0.26);
       hemi.position.set(0, 30, 0);
       this.scene.add(hemi);
+      this.skyLight = hemi;
 
       // 主光：右前上方 45° 强月光（略偏暖白，与冷蓝庭院形成鲜明冷暖对比；随镜头平移不裁切边缘阴影）
       this.dirLight = new THREE.DirectionalLight(0xfff4e6, 2.35);
@@ -734,6 +771,9 @@
       const rim = new THREE.DirectionalLight(0x9be7ff, 1.4);
       rim.position.set(-20, 18, -22);
       this.scene.add(rim);
+      this.rimLight = rim;
+      this.actorRim = {value:.42};
+      this.portraitLight = {value:0};
 
       // 哥伦比娅柔和空气补光（缩小半径与强度，避免角色自身过曝发白）
       this.columbinaLight = new THREE.PointLight(0xf06595, 0.72, 7.5, 1.8);
@@ -1367,6 +1407,16 @@
       }
       this.scene.add(this.northArchGroup);
 
+      // 仅裁去镜头一侧的布景。全局近裁面会连地板、花海一起切掉。
+      this.sceneryClip = new THREE.Plane();
+      const planes = [this.sceneryClip];
+      this.northArchGroup.traverse(obj=>{
+        if (obj.material && obj.material.side!==THREE.BackSide) obj.material.clippingPlanes=planes;
+      });
+      for (const mat of [shoreRockMat,pearlRingMat,innerRingMat,dewOrbMat,dewRingMat]) {
+        mat.clippingPlanes=planes;
+      }
+
       // 11) 贴地幽蓝/淡紫柔雾面片（12 张低透明水平薄雾，缓慢水平漂移不遮挡角色）
       const mistTex = createSoftMistTexture();
       const mistGeo = new THREE.PlaneGeometry(1, 1);
@@ -1891,7 +1941,8 @@
       const tex = texLoader.load(cfg.fallbackImg);
       tex.encoding = THREE.sRGBEncoding;
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.9), mat);
+      mat.userData.outlineParameters = { visible: false };
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.35), mat);
       plane.position.y = 1.5 + cfg.yOffset * 0.5;
       standeeGroup.add(plane);
       root.add(standeeGroup);
@@ -1974,6 +2025,11 @@
       const stdMats = origMats.map((orig) => {
         if (!orig) return orig;
         const opacity = typeof orig.opacity === 'number' ? orig.opacity : 1.0;
+        // PMX 的叠层材质本身不透明，遮罩在 PNG 的 alpha 通道中。
+        // 贴图异步加载，不能仅靠加载时的 orig.transparent 判断。
+        const overlay = orig.name === '髮+' ||
+          (id === 'sandrone' && orig.name === '袜+') ||
+          (id === 'columbina' && (orig.name === '肌' || orig.name === '带'));
         const isCutout = Boolean(orig.transparent || opacity < 0.999);
         const tex = orig.map || null;
         if (tex) tex.encoding = THREE.sRGBEncoding;
@@ -1997,9 +2053,10 @@
           name: orig.name || '',
           map: tex,
           color: baseColor,
-          transparent: isCutout,
+          transparent: overlay || isCutout,
+          depthWrite: !overlay,
           opacity,
-          alphaTest: isCutout ? (opacity >= 0.85 ? 0.35 : 0.02) : 0,
+          alphaTest: overlay ? 0.015 : isCutout ? (opacity >= 0.85 ? 0.35 : 0.02) : 0,
           roughness: 0.65,
           metalness: 0.05,
           side: THREE.DoubleSide
@@ -2008,17 +2065,32 @@
         if (orig.userData && orig.userData.outlineParameters) {
           std.userData.outlineParameters = Object.assign({}, orig.userData.outlineParameters);
         }
+        if (overlay) std.userData.outlineParameters = {visible:false};
         // 注入柔和的冷白/浅蓝 Fresnel Rim Light，使角色从银月之庭中跃然而出
         std.onBeforeCompile = (shader) => {
           shader.uniforms.uRimColor = { value: rimColor };
-          shader.uniforms.uRimStrength = { value: 0.42 };
+          shader.uniforms.uRimStrength = this.actorRim;
+          shader.uniforms.uPortrait = this.portraitLight;
+          shader.uniforms.uFace = {value: /^颜/.test(orig.name) ? 1 : 0};
+          // 在线性空间给暗部补上贴图色，柔和压缩高光，避免白色衣料失去细节。
+          shader.fragmentShader = 'uniform float uFace; uniform float uPortrait;\n' + shader.fragmentShader.replace(
+            '#include <output_fragment>',
+            `if (uPortrait > 0.5) {
+               vec3 lit = outgoingLight + diffuseColor.rgb * vec3(.45,.38,.42);
+               lit = mix(lit, outgoingLight*.69 + diffuseColor.rgb * vec3(.34,.255,.25), uFace);
+               vec3 excess = max(lit - .56, vec3(0.0));
+               outgoingLight = min(lit, vec3(.56)) + .43 * excess / (.43 + excess)
+                 + vec3(.008,.009,.027);
+             }
+             #include <output_fragment>`
+          );
           shader.fragmentShader =
             'uniform vec3 uRimColor;\nuniform float uRimStrength;\n' +
             shader.fragmentShader.replace(
               '#include <dithering_fragment>',
               `float _rimDot = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
                float _rimPow = pow(1.0 - _rimDot, 2.6);
-               gl_FragColor.rgb += uRimColor * _rimPow * uRimStrength;
+               gl_FragColor.rgb += uRimColor * _rimPow * uRimStrength * (1.0-.72*uFace*uPortrait);
                #include <dithering_fragment>`
             );
         };
@@ -2098,9 +2170,114 @@
       }
     }
 
+    animateActor(actor, state, title, party, dt) {
+      const mesh=actor?.pmxMesh;
+      if (!mesh) return;
+      const sand=actor===this.actors.sandrone;
+      const who=sand ? 'player' : 'columbina';
+      const body=state[who], t=this.time+(sand ? 0 : 2.13);
+      if (!actor.motion) {
+        const chains=[];
+        for (const name of Object.keys(actor.bones)) {
+          // 哥伦比娅背后的两层长发实际由 F / F2 蒙皮。
+          const long=name.match(/^[左右]F2?_(\d+)_1$/);
+          const side=name.match(/^[左右]HairSideC_(\d+)$/);
+          const skirt=name.startsWith('Bone_SkirtE') || name.startsWith('Bone_SkirtF');
+          if (long || side || skirt || /^Bone_Hair[A-F0-9]+_[LR]$/.test(name)) {
+            chains.push({name,long:!!long,i:Number(long?.[1] ?? side?.[1] ?? 1),
+              gain:long || side ? .004 : skirt ? .021 : .033});
+          }
+        }
+        actor.motion={chains,blinkIn:2.5+Math.random()*3,repeat:false,speed:0,
+          narrowed:0,surprised:0,glance:0};
+      }
+      const m=actor.motion;
+      m.blinkIn-=dt;
+      if (m.blinkIn<-.22) {
+        m.repeat=!m.repeat && Math.random()<.14;
+        m.blinkIn=m.repeat ? .12 : 2.4+Math.random()*2.8;
+      }
+      const blink=m.blinkIn<0 ? Math.sin(-m.blinkIn*Math.PI/.22) : 0;
+      const hold=THREE.MathUtils.smoothstep(.5+.5*Math.sin(.68*t),.25,.75);
+      const upset=!title && sand && (body.invulnTimer>.25 || body.spiritSlowTimer>0 || body.crystalSlowTimer>0);
+      const focused=!title && sand && !upset && (body.benchTimer>0 || state.polarDomain);
+      const stunned=!sand && body.stunTimer>0;
+      const channeling=!title && !sand && !stunned && (body.channeling || state.ambushPortal);
+      const talking=state.dialogBubbles?.some(b=>b.who===who && b.remaining>0);
+      const voice=talking ? .55 : title && !sand ? .34*Math.max(0,Math.sin(t*1.45))**2 : 0;
+      const weights=mesh.morphTargetInfluences, dict=mesh.morphTargetDictionary;
+      if (weights && dict) {
+        const blend=1-Math.exp(-10*dt);
+        const morph=(name,value,k=blend)=>{
+          const i=dict[name];
+          if (i!==undefined) weights[i]+=(value-weights[i])*k;
+        };
+        morph('まばたき',blink,1);
+        morph('にこり',title ? (sand ? .65*hold : .78) : !sand && !stunned && !channeling ? .55 : 0);
+        morph('口角上げ',title ? (sand ? .65*hold : .72) : !sand && !stunned && !channeling ? .55 : 0);
+        morph('口角下げ',title && sand ? .45*(1-hold) : 0);
+        morph('なごみ',(title && !sand ? .88*(1-hold) : channeling ? .85 : 0)*(1-blink),1);
+        morph('笑い',(title && !sand ? .32*(1-hold) : 0)*(1-blink),1);
+        const narrowedTarget=upset ? .30 : title && sand ? .88*(1-hold) : 0;
+        m.narrowed+=(narrowedTarget-m.narrowed)*blend;
+        m.surprised+=((stunned ? .95 : 0)-m.surprised)*blend;
+        morph('じと目',m.narrowed*(1-blink),1);
+        morph('怒り目',(upset ? .85 : 0)*(1-blink),1);
+        morph('怒り',upset ? .85 : 0);
+        morph('困る',stunned ? .92 : upset ? .35 : 0);
+        morph('びっくり',m.surprised*(1-blink),1);
+        morph('真面目',focused ? .85 : 0);
+        morph('にやり',focused ? .75 : 0);
+        morph('ワ',!talking && upset ? .42 : !talking && channeling ? .28 : 0);
+        for (let j=0;j<4;j++) {
+          const ch='あいうお'[j];
+          const pulse=Math.max(0,Math.cos(t*9-j*Math.PI/2));
+          const mouthBase=!talking && ch==='お' && stunned ? .55 : 0;
+          const mouthVal=Math.max(mouthBase,voice*pulse*pulse*(.65+.35*Math.sin(t*21)));
+          morph(ch,mouthVal,1-Math.exp(-26*dt));
+        }
+      }
+
+      // 按实际座位朝向分配颈、头、眼的转角。两人的视线先后离开对方、落向茶盘。
+      const other=sand ? this.actors.columbina : this.actors.sandrone;
+      const here=actor.root.position, there=other.root.position;
+      const delta=Math.atan2(there.x-here.x,there.z-here.z)-actor.facingAngle;
+      const attention=.5+.5*Math.cos(this.time*.89+(sand ? 0 : .76));
+      const nod=.068*Math.max(0,Math.cos(this.time*1.38+(sand ? 0 : 1.1)))**8;
+      const yaw=THREE.MathUtils.clamp(Math.sin(delta),-.42,.42)*(.42+.38*attention);
+      const pitch=(party ? -.09+.105*(1-attention) : sand ? -.11-.20*attention : .065)+nod;
+      if (title) {
+        m.glance=0;
+        this.setBoneEuler(actor,'首',pitch*.4,yaw*.35,0);
+        this.setBoneEuler(actor,'頭',pitch*.6,yaw*.65,.052*Math.sin(t*1.18));
+      } else {
+        // 把注视作为当前跑动/漂浮姿态的增量，避免四元数逐帧累积。
+        const tracking=stunned || body.dashActive || body.channeling ? 0 : .10*Math.sin(delta);
+        m.glance+=(tracking-m.glance)*(1-Math.exp(-7*dt));
+      }
+      // PMX 的両目附加变换不由静态加载器求解，直接驱动左右眼。
+      const glance=title ? yaw*.28 : m.glance;
+      for (const eye of ['左目','右目']) {
+        this.setBoneEuler(actor,eye,title ? pitch*.26 : 0,glance+.018*Math.sin(t*3.1),0,1-Math.exp(-14*dt));
+      }
+      const damp=1-Math.exp(-6*dt);
+      m.speed+=((title ? 0 : Math.min(1.5,Math.hypot(body.vx||0,body.vy||0)/260))-m.speed)*damp;
+      for (const {name,long,i,gain} of m.chains) {
+        const wave=Math.sin(t*1.75-i*.23)+m.speed*Math.sin(t*6-i*.38);
+        // 发根跟随头部，发尾先沿坐面向后铺展，再顺着边缘垂下。
+        let bend=0;
+        if (long && title) {
+          if (party) bend=i<=5 ? -.055 : i<=10 ? .032 : i<=14 ? -.09 : -.026;
+          else bend=i<=4 ? -.047 : i<=9 ? .14 : i<=13 ? .018 : -.17;
+        }
+        this.setBoneEuler(actor,name,bend+gain*(m.speed*1.8+.45*wave),0,gain*wave,damp);
+      }
+    }
+
     setBoneEuler(actor, name, rx, ry, rz, alpha = 1.0) {
       const entry = actor.bones[name];
       if (!entry) return;
+      if (name==='首') ry+=actor.motion?.glance || 0;
       this.tmpEuler.set(rx, ry, rz, 'YXZ');
       this.tmpQuat.setFromEuler(this.tmpEuler);
       const targetQuat = entry.targetQuat || (entry.targetQuat = new THREE.Quaternion());
@@ -2146,6 +2323,53 @@
       const a = instant ? 1.0 : (1 - Math.exp(-(isDashing ? 22 : 16) * dt));
       const posA = instant ? 1.0 : (1 - Math.exp(-15 * dt));
 
+      const seated=mode==='tea' || mode==='rest';
+      // 两套 PMX 的指节都使用全角编号。放松手指，离座时恢复原始手型。
+      if (seated!==Boolean(actor.wasSeated)) {
+        for (const side of ['左','右']) {
+          const sign=side==='左' ? -1 : 1;
+          for (const [index,finger] of [...'人中薬小'].entries()) {
+            const curl=seated ? sign*(.14+.052*index) : 0;
+            this.setBoneEuler(actor,side+finger+'指１',0,0,curl);
+            this.setBoneEuler(actor,side+finger+'指２',0,0,1.28*curl);
+            this.setBoneEuler(actor,side+finger+'指３',0,0,.62*curl);
+          }
+        }
+      }
+      if (actor.wasSeated && !seated) {
+        for (const side of ['左','右']) this.setBoneEuler(actor,side+'手首',0,0,0);
+      }
+      if (actor===this.actors.columbina && (seated || actor.wasSeated)) {
+        // Q 的第一圈从腰部向下蒙皮。前襟随大腿向前铺开，两侧逐步过渡到垂直。
+        const fold=mode==='tea' ? -1.38 : -1.22;
+        for (let j=0;j<13;j++) {
+          const edge=Math.min(j,13-j);
+          const lift=seated ? fold*(1-THREE.MathUtils.smoothstep(edge,1,5)) : 0;
+          this.setBoneEuler(actor,'Q_0_'+j,lift,0,0);
+        }
+      }
+      actor.wasSeated=seated;
+      if (mode==='tea') {
+        const hostess = actor === this.actors.sandrone;
+        const breath = Math.sin(t*1.9 + (hostess ? 0 : 1.4));
+        actor.modelWrap.position.y = 0;
+        this.setBoneOffsetY(actor,'センター',0,1);
+        this.setBoneOffsetY(actor,'グルーブ',hostess ? -2.5 : 0,1);
+        this.setBoneEuler(actor,'下半身',0,hostess ? -.16 : .08,0);
+        this.setBoneEuler(actor,'上半身',.08+.018*breath,0,0);
+        this.setBoneEuler(actor,'上半身2',.02,0,0);
+        for(const side of ['左','右']) {
+          const sign = side==='左' ? 1 : -1;
+          const gesture=sign===1 ? Math.max(0,Math.sin(t*.93+(hostess ? 0 : 1.7)))**6 : 0;
+          this.setBoneEuler(actor,side+'腕',hostess ? -.45+.035*sign : -.25+.05*sign,.02*sign,(hostess ? -.70 : -.84)*sign);
+          this.setBoneEuler(actor,side+'ひじ',-.08*gesture,(hostess ? -1.96 : -1.60+.065*sign)*sign-.075*gesture,0);
+          this.setBoneEuler(actor,side+'手首',-.055*gesture,(hostess ? -.48 : -.22)*sign,.055*gesture);
+          this.setLegEuler(actor,side,'足',-1.42,-.05*sign,0,1);
+          this.setLegEuler(actor,side,'ひざ',1.36,0,0,1);
+          this.setLegEuler(actor,side,'足首',.34,0,0,1);
+        }
+        return;
+      }
       if (mode === 'run') {
         // 桑多涅：符合人体力学的自然跑步（后蹬滞后屈膝 + 手肘绕 Y 轴前屈！）
         const breath = Math.sin(t * 2.4) * 0.032;
@@ -2247,14 +2471,16 @@
         const drift = Math.cos(t * 1.35);
         if (mode==='rest') {
           actor.modelWrap.position.y = MODEL_MANIFEST.columbina.yOffset;
+          this.setBoneEuler(actor,'下半身',0,0,0);
+          this.setBoneEuler(actor,'上半身2',0,0,0);
           this.setBoneEuler(actor,'上半身',.12+.018*sway,0,.04,a);
-          this.setBoneEuler(actor,'頭',.12,.09*drift,-.05,a);
           for(const side of ['左','右']) {
             const sign=side==='左' ? -1 : 1;
-            this.setBoneEuler(actor,side+'腕',-.28,0,.89*sign,a);
-            this.setBoneEuler(actor,side+'ひじ',0,-.45,0,a);
+            this.setBoneEuler(actor,side+'腕',-.23,0,.85*sign,a);
+            this.setBoneEuler(actor,side+'ひじ',0,1.43*sign,0,a);
+            this.setBoneEuler(actor,side+'手首',0,.18*sign,0,a);
             this.setLegEuler(actor,side,'足',-1.25,.04*sign,0,a);
-            this.setLegEuler(actor,side,'ひざ',1.11+.09*sign+.06*sway,0,0,a);
+            this.setLegEuler(actor,side,'ひざ',1.12+.08*sign+.16*Math.sin(t*2.25+sign*1.1),0,0,a);
             this.setLegEuler(actor,side,'足首',.35,0,0,a);
           }
           return;
@@ -3613,19 +3839,80 @@
         pos.needsUpdate = true;
       }
 
+      const title = mode === 'title';
+      const party = title && state.titleScene === 'teaparty';
+      const leavingTitle = !title && this.wasTitle;
+      if (this.wasTitle !== title) {
+        // 茶会近景收窄阴影范围，降低轮廓高光，保留白裙与瓷器的层次。
+        this.portraitLight.value = title ? 1 : 0;
+        if (title) {
+          this.softCup ??= createPrayerFlowerCupGeometry(true);
+          this.softPetals ??= createPortraitPetals(this.breeze);
+        }
+        this.flowerCupInst.geometry=title ? this.softCup : this.flowerCupGeo;
+        this.flowerCupInst.material=title ? this.softPetals : this.flowerPetalMat;
+        this.actorRim.value = title ? .13 : .42;
+        this.dirLight.intensity = title ? .85 : 2.35;
+        this.skyLight.intensity = title ? .46 : .26;
+        this.rimLight.intensity = title ? .52 : 1.4;
+        this.columbinaLight.intensity = title ? .18 : .72;
+        this.flowerGlowLight.intensity = title ? .24 : .85;
+        this.dirLightOffset.set(...(title ? [10,18,25] : [18,28,20]));
+        const shadow = this.dirLight.shadow.camera;
+        const span = title ? 9 : 28;
+        shadow.left = shadow.bottom = -span;
+        shadow.right = shadow.top = span;
+        shadow.updateProjectionMatrix();
+      }
+      this.wasTitle = title;
+      this.renderer.localClippingEnabled = title;
+      this.previewScene = state.titleScene;
+      if (title && !this.tea) {
+        this.tea = window.createGardenTea(THREE);
+        this.scene.add(this.tea.root);
+        const bloom=createMoonHaloTexture();
+        for (let i=0;i<14;i++) {
+          const mat=new THREE.SpriteMaterial({map:bloom, color:i%2 ? 0x569bff : 0x79daff,
+            opacity:i<6 ? .32 : .24, transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+          mat.userData.outlineParameters={visible:false};
+          const mist=new THREE.Sprite(mat);
+          const a=i*2.4, r=i<6 ? 4.6 : 3.1;
+          mist.position.set(Math.sin(a)*r,.34+.14*Math.cos(i),Math.cos(a)*r);
+          mist.scale.set(i<6 ? 13 : 3.6,i<6 ? 3.1 : 1.24,1);
+          this.tea.root.add(mist);
+        }
+      }
+      if (this.tea) this.tea.root.visible = title;
+      const teaX = party ? 0 : -.66;
+      const teaZ = party ? -8.6 : -13.95;
+      const seatX = party ? 1.91 : -1.91;
+      const hover = Math.sin(this.time*1.7)*.025;
+      if (title) {
+        const {root,table,stool,second} = this.tea;
+        root.position.set(teaX,0,teaZ);
+        table.position.y = Math.sin(this.time*1.5)*.025;
+        stool.position.set(seatX,.16+hover,0);
+        second.visible = party;
+        this.tea.plates.visible = party;
+        this.tea.service.visible = !party;
+        second.position.set(-seatX,.2-hover,0);
+      }
+
       // 更新玩家：桑多涅
       const p = state.player;
       const p3 = worldTo3D(p.x, p.y);
       const sandActor = this.actors.sandrone;
       if (sandActor) {
-        if (mode==='title') sandActor.root.position.set(-6.3,0,-8.6);
+        if (title) sandActor.root.position.set(teaX+seatX,hover,teaZ);
         else sandActor.root.position.set(p3.x, 0, p3.z);
         const speedMag = Math.hypot(p.vx || 0, p.vy || 0);
-        if (speedMag > 6) {
+        sandActor.baseRing.visible = !title;
+        if (sandActor.magnetRing) sandActor.magnetRing.visible = !title;
+        if (title) sandActor.facingAngle = party ? -1.23 : 1.98;
+        else if (leavingTitle) sandActor.facingAngle = Math.atan2(p.facingX,p.facingY);
+        else if (speedMag > 6) {
           const targetYaw = Math.atan2(p.vx, p.vy);
           sandActor.facingAngle = lerpAngle(sandActor.facingAngle, targetYaw, 1 - Math.exp(-15 * dt));
-        } else if (mode === 'title') {
-          sandActor.facingAngle = lerpAngle(sandActor.facingAngle, Math.PI * 0.35, 1 - Math.exp(-5 * dt));
         }
         if (sandActor.modelWrap) {
           sandActor.modelWrap.rotation.y = sandActor.facingAngle;
@@ -3660,14 +3947,14 @@
         }
 
         this.applyProceduralPose(
-          sandActor, 'run',
+          sandActor, title ? 'tea' : 'run',
           Math.min(1, speedMag / 260),
           p.walkPhase || 0,
           Boolean(p.dashActive),
           false,
           false,
           dt,
-          false,
+          leavingTitle,
           isRiding
         );
       }
@@ -3675,13 +3962,13 @@
       // 更新追击者：哥伦比娅（睁眼模型）
       const c = state.columbina;
       const c3 = worldTo3D(c.x, c.y);
-      if (mode==='title') { c3.x=2.26; c3.z=-18.13; }
+      if (title) { c3.x=party ? teaX-seatX : 2.26; c3.z=party ? teaZ : -18.13; }
       const colActor = this.actors.columbina;
       if (colActor) {
-        colActor.root.position.set(c3.x, mode==='title' ? .78 : 0, c3.z);
+        colActor.root.position.set(c3.x, party ? -.36-hover : title ? .54 : 0, c3.z);
         colActor.baseRing.visible = mode!=='title';
         const targetYaw = Math.atan2(p3.x - c3.x, p3.z - c3.z);
-        colActor.facingAngle = lerpAngle(colActor.facingAngle, targetYaw, 1 - Math.exp(-10 * dt));
+        colActor.facingAngle = party ? 1.23 : title ? -.81 : leavingTitle ? targetYaw : lerpAngle(colActor.facingAngle, targetYaw, 1 - Math.exp(-10 * dt));
         if (colActor.modelWrap) {
           colActor.modelWrap.rotation.y = colActor.facingAngle;
         }
@@ -3718,16 +4005,19 @@
         }
         const cSpeed = Math.hypot(c.vx || 0, c.vy || 0);
         this.applyProceduralPose(
-          colActor, mode==='title' ? 'rest' : 'float',
+          colActor, party ? 'tea' : title ? 'rest' : 'float',
           Math.min(1, cSpeed / 240),
           this.time * 2.5,
           false,
           c.stunTimer > 0,
           Boolean(c.channeling),
           dt,
-          false
+          leavingTitle
         );
       }
+
+      this.animateActor(sandActor,state,title,party,dt);
+      this.animateActor(colActor,state,title,party,dt);
 
       // 眩晕星环
       if (c.stunTimer > 0) {
@@ -3804,20 +4094,43 @@
 
       // 45° 斜俯视角跟随摄像机（基于真实 dt 的指数阻尼 + 0.82 大场地跟随 + 动态阴影追踪）
       if (mode === 'title') {
-        const view = this.gardenView;
-        const yaw = view ? view.yaw : .095 + Math.sin(this.time*.12)*.028;
-        const angle = view ? view.angle : .025;
-        const dist = view ? view.distance : Math.min(51,47*this.zoom);
-        const center = view || this.camera.aspect<1 ? 0 : -3.4;
-        this.camLook.set(center,view ? 5.6 : 4.35,-24);
-        this.camera.position.set(center+dist*Math.sin(yaw)*Math.cos(angle),
-          this.camLook.y+dist*Math.sin(angle),-24+dist*Math.cos(yaw)*Math.cos(angle));
+        const view = this.gardenView || this.menuView;
+        const dist = view.distance ?? this.menuDistance(state.titleScene,view.zoom);
+        if (this.orbitTarget !== view) {
+          this.orbitTarget=view;
+          this.orbit={yaw:view.yaw,angle:view.angle,dist};
+        }
+        const orbit=this.orbit, k=1-Math.exp(-16*dt);
+        orbit.yaw+=(view.yaw-orbit.yaw)*k;
+        orbit.angle+=(view.angle-orbit.angle)*k;
+        orbit.dist+=(dist-orbit.dist)*k;
+        this.camLook.set(party ? teaX : -.25,party ? 1.62 : 2.22,party ? teaZ : -15.95);
+        // 在横屏菜单中把舞台略向上移，保留脚下空间。观赏时焦点回到画面正中。
+        const inset=!this.gardenView && this.width>this.height ? Math.min(48,this.height*.065) : 0;
+        if (inset && (this.camera.view?.offsetY!==inset || !this.camera.view.enabled ||
+            this.camera.view.fullWidth!==this.width || this.camera.view.fullHeight!==this.height)) {
+          this.camera.setViewOffset(this.width,this.height,0,inset,this.width,this.height);
+        } else if (!inset && this.camera.view?.enabled) this.camera.clearViewOffset();
+        const reverse=THREE.MathUtils.smoothstep(-Math.cos(orbit.yaw),.28,.94);
+        this.reverseView=party ? 0 : reverse;
+        const elevation=Math.max(orbit.angle,-.15+.49*this.reverseView);
+        const radius=orbit.dist*Math.cos(elevation);
+        this.camera.position.set(this.camLook.x+radius*Math.sin(orbit.yaw),
+          Math.max(.85+Math.max(0,orbit.dist-13)*.21,this.camLook.y+orbit.dist*Math.sin(elevation)),
+          this.camLook.z+radius*Math.cos(orbit.yaw));
+        const clip=this.sceneryClip;
+        clip.normal.subVectors(this.camLook,this.camera.position).normalize();
+        clip.constant=(party ? 6.5 : 4.9)-clip.normal.dot(this.camLook);
       } else {
+        if (leavingTitle) {
+          this.orbitTarget=null;
+          this.camera.clearViewOffset();
+        }
         const maxFocusX = ARENA_W * 0.5 - 6.0;
         const maxFocusZ = ARENA_H * 0.5 - 4.0;
         const focusX = Math.max(-maxFocusX, Math.min(maxFocusX, p3.x * 0.82));
         const focusZ = Math.max(-maxFocusZ, Math.min(maxFocusZ, p3.z * 0.82));
-        const camDamp = 1 - Math.exp(-13 * dt);
+        const camDamp = leavingTitle ? 1 : 1 - Math.exp(-13 * dt);
         this.tmpVec3.set(focusX, 0.9, focusZ);
         this.tmpVec3B.set(focusX, 23.5 * this.zoom, focusZ + 22.5 * this.zoom);
         this.camLook.lerp(this.tmpVec3, camDamp);
@@ -3858,7 +4171,7 @@
       for (const h of this.spiritMeshes.values()) h.detectRing.visible = mode !== 'title';
       this.pickupGroup.visible = mode !== 'title';
       this.breeze.value = this.time;
-      this.animateGarden(this.time);
+      this.animateGarden(this.time,title,title ? this.reverseView : 0,party);
       this.scene.fog.density=mode==='title' ? .016 : .0068;
       if (this.clockworkPillars) {
         for (const pillar of this.clockworkPillars) pillar.group.visible = mode !== 'title';

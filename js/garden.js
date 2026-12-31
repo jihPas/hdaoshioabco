@@ -34,15 +34,19 @@
 
   function nacre(clock, core) {
     return new T.ShaderMaterial({
+      clipping:true,
       uniforms:{clock, core:{value:core}},
       vertexShader:`
+        #include <clipping_planes_pars_vertex>
         varying vec3 N,V,P;
         void main(){
-          vec4 v=modelViewMatrix*vec4(position,1.);
-          V=-v.xyz; N=normalMatrix*normal; P=position;
-          gl_Position=projectionMatrix*v;
+          vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+          #include <clipping_planes_vertex>
+          V=-mvPosition.xyz; N=normalMatrix*normal; P=position;
+          gl_Position=projectionMatrix*mvPosition;
         }`,
       fragmentShader:`
+        #include <clipping_planes_pars_fragment>
         varying vec3 N,V,P;
         uniform float clock;
         uniform bool core;
@@ -51,8 +55,9 @@
                  0.24*sin(4.7*p.x+sin(p.y*5.3)+p.z);
         }
         void main(){
+          #include <clipping_planes_fragment>
           vec3 n=normalize(N),v=normalize(V);
-          float rim=pow(1.-max(dot(n,v),0.),2.4);
+          float rim=pow(1.-clamp(dot(n,v),0.,1.),2.4);
           float light=clamp(.46+.55*dot(n,normalize(vec3(-.45,.82,.35))),0.,1.);
           float wave=cloud(P*.62+vec3(clock*.06,0.,0.));
           vec3 color=mix(vec3(.045,.14,.43),vec3(.41,.87,1.),light);
@@ -60,7 +65,10 @@
           float line=sin(7.*length(P.xy-vec2(0.,8.3))+wave*2.);
           color+=.036*pow(max(0.,line),8.);
           if(core){
-            color=mix(vec3(.19,.48,.94),vec3(.92,1.,1.),clamp(.04+light*.62+wave*.16,0.,1.));
+            float veil=cloud(P*1.65+vec3(wave*.85,clock*.026,wave));
+            float glow=clamp(.04+light*.53+wave*.15+veil*.065,0.,1.);
+            color=mix(vec3(.18,.43,.87),vec3(.82,.96,1.),glow);
+            color+=vec3(.10,.11,.07)*smoothstep(.82,1.4,veil+wave*.35);
           }
           color=mix(color,vec3(.87,.98,1.),rim*.92);
           gl_FragColor=vec4(color,1.);
@@ -96,16 +104,25 @@
     mesh(group,new T.SphereGeometry(4.25,48,32),nacre(clock,true),.7,6.5,.35);
     const lip=sweep([[-5,3.8,0],[-3.8,1.8,.7],[0,.85,1],[3.9,1.7,.8],[5,4,0]],
       t=>1.08*taper(t),1.28,.04);
-    mesh(group,lip,pearl,1.2,.22,4.7).rotation.z=.09;
+    // 反向环绕时只淡出前方的大月牙，保留座床和靠枕。
+    const crescent=nacre(clock,false);
+    crescent.transparent=true;
+    crescent.uniforms.cover={value:1};
+    crescent.fragmentShader='uniform float cover;'+crescent.fragmentShader.replace('vec4(color,1.)','vec4(color,cover)');
+    mesh(group,lip,crescent,1.2,.22,4.7).rotation.z=.09;
     const bed=mesh(group,lip,pearl,2.2,1.7,5.3);
     bed.scale.set(.34,.52,.56);
     bed.rotation.z=-.28;
-    const pillow=mesh(group,new T.SphereGeometry(1,24,12),new T.MeshBasicMaterial({color:0xd7faff}),2.22,2.57,5.8);
-    pillow.scale.set(1.08,.24,.76);
+    const pillow=mesh(group,new T.SphereGeometry(1,32,16),new T.MeshStandardMaterial({
+      color:0x97c5ef,emissive:0x1a386a,roughness:.84
+    }),2.21,2.65,6.04);
+    pillow.scale.set(1.05,.30,.81);
+    const halos=[];
     function haze(x,y,z,w,h,color,opacity) {
       const mat=new T.MeshBasicMaterial({map:haloTexture,color,opacity,transparent:true,
         blending:T.AdditiveBlending,depthWrite:false});
       const m=mesh(group,new T.PlaneGeometry(w,h),mat,x,y,z);
+      halos.push({mat,opacity});
       m.renderOrder=1;
       return m;
     }
@@ -152,7 +169,11 @@
     }
     leaves.count=count;
     group.add(leaves);
-    return time=>{
+    return (time,title,reverse=0,party=false)=>{
+      pillow.visible=!party;
+      crescent.uniforms.cover.value=1-.89*reverse;
+      crescent.depthWrite=reverse<.01;
+      for(const {mat,opacity} of halos) mat.opacity=opacity*(title ? .54 : 1);
       clock.value=time;
       leaves.position.x=.11*Math.sin(time*.68);
       fog.forEach((m,i)=>{m.position.x=(i-3)*7+1.25*Math.sin(time*.19+i);});

@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.1》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.2》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与月雷、月见草露、月笼谐奏。
@@ -42,7 +42,7 @@
       modelKey: 'sandrone',
       name: '桑多涅',
       title: '「木偶」· 奇械师',
-      avatar: 'assets/sandrone_avatar.png?v=5.1',
+      avatar: 'assets/sandrone_avatar.png?v=5.2',
       enabled: true,
       speedMult: 1.0,
       dashCooldown: 2.2,
@@ -174,14 +174,14 @@
   };
 
   const AVATAR_ASSETS = {
-    sandroneNormal: 'assets/sandrone_avatar.png?v=5.1',
-    sandroneIdea: 'assets/sandrone_idea.png?v=5.1',
-    sandroneAngry: 'assets/sandrone_angry.png?v=5.1',
-    colNormal: 'assets/columbina_avatar.png?v=5.1',
-    colSing: 'assets/columbina_sing.png?v=5.1',
-    colBonk: 'assets/columbina_bonk.png?v=5.1',
-    goCaught: 'assets/gameover_caught.png?v=5.1',
-    goPoke: 'assets/gameover_poke.png?v=5.1'
+    sandroneNormal: 'assets/sandrone_avatar.png?v=5.2',
+    sandroneIdea: 'assets/sandrone_idea.png?v=5.2',
+    sandroneAngry: 'assets/sandrone_angry.png?v=5.2',
+    colNormal: 'assets/columbina_avatar.png?v=5.2',
+    colSing: 'assets/columbina_sing.png?v=5.2',
+    colBonk: 'assets/columbina_bonk.png?v=5.2',
+    goCaught: 'assets/gameover_caught.png?v=5.2',
+    goPoke: 'assets/gameover_poke.png?v=5.2'
   };
 
   function savePosition(actor) {
@@ -257,6 +257,19 @@
 
       this.initPreviewState();
       this.bindEvents();
+      this.whale = new window.FrostfinWhale(this);
+      for (const id of ['whale-open', 'whale-after']) {
+        document.getElementById(id).onclick = () => {
+          this.returnToTitle();
+          this.mode = 'whale';
+          this.keys.clear();
+          this.pointer.active = false;
+          this.dom.screenTitle.classList.add('hidden');
+          this.sound.unlock();
+          this.whale.enter();
+          this.resetClock();
+        };
+      }
       this.refreshRecordsUI();
       this.refreshConfigModalUI();
 
@@ -925,6 +938,11 @@
     }
 
     handleKeyDown(e) {
+      if (this.mode === 'whale' && e.code !== 'KeyM') {
+        if (e.code === 'Tab') e.preventDefault();
+        if (!e.repeat) this.whale.key(e);
+        return;
+      }
       if (this.renderer.gardenView) {
         if(e.code==='Escape') document.getElementById('garden-close').click();
         return;
@@ -1153,6 +1171,7 @@
     }
 
     startGame(diffId) {
+      if (this.mode === 'whale') this.whale.leave();
       this.selectDifficulty(diffId);
       const cfg = DIFFICULTIES[diffId];
       const charCfg = this.getActiveCharacter();
@@ -1261,6 +1280,7 @@
     }
 
     returnToTitle() {
+      if (this.mode === 'whale') this.whale.leave();
       this.mode = 'title';
       this.sound.stopBGM();
       this.sound.resumeAudio();
@@ -1311,6 +1331,11 @@
       this.lastFrameTime = now;
       const step = 1/60;
       const dt = Math.min(0.1, elapsed / 1000);
+      if (this.mode === 'whale') {
+        this.whale.update(dt);
+        this.renderer.render(this.whale, 'whale', dt);
+        return;
+      }
       if (this.mode === 'playing') {
         this.sampleQuality(now);
         this.accumulator = Math.min(6*step, this.accumulator + dt);

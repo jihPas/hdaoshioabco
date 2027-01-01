@@ -136,6 +136,26 @@
       if (!this.ctx) return;
 
       switch (type) {
+        case 'whale_step':
+          this.playNoise(0.055, { freq: 1500, volume: 0.13, filterType: 'bandpass' });
+          this.playTone(340, 0.085, { type: 'triangle', endFreq: 100, volume: 0.21 });
+          break;
+        case 'whale_safe':
+          this.playTone(880, 0.16, { type: 'sine', volume: 0.12 });
+          this.playTone(1320, 0.27, { type: 'sine', delay: 0.08, volume: 0.09 });
+          break;
+        case 'whale_peek':
+          this.playTone(740, 0.23, { type: 'sine', endFreq: 1800, volume: 0.075 });
+          break;
+        case 'whale_shuffle':
+          this.playNoise(0.34, { freq: 520, volume: 0.22, filterType: 'lowpass' });
+          this.playTone(145, 0.29, { type: 'triangle', endFreq: 48, volume: 0.22 });
+          break;
+        case 'whale_bite':
+          this.playNoise(0.18, { freq: 2400, volume: 0.27, filterType: 'bandpass' });
+          this.playTone(180, 0.34, { type: 'triangle', endFreq: 32, volume: 0.43 });
+          this.playTone(580, 0.06, { type: 'square', endFreq: 130, volume: 0.07 });
+          break;
         case 'click':
           this.playTone(760, 0.06, { type: 'triangle', endFreq: 520, volume: 0.18 });
           this.playTone(1140, 0.04, { type: 'sine', delay: 0.02, volume: 0.12 });

@@ -48,7 +48,7 @@
         this.images={};
         for (const id of [...foods.slice(0,7),'sandrone','columbina','dove','cat']) {
           const img=this.images[id]=new Image();
-          img.src='assets/'+(foods.includes(id)?'dish_':'catch_')+id+'.png?v=6.1';
+          img.src='assets/'+(foods.includes(id)?'dish_':'catch_')+id+'.png?v=6.1.1';
         }
       }
       this.screen.classList.remove('hidden');
@@ -64,7 +64,7 @@
       Object.assign(this,{phase:'play',time:60,score:0,combo:0,peak:0,wishes:0,total:0,
         x:.5,v:0,dir:1,target:null,pointer:null,boost:0,cool:0,stun:0,bump:0,
         reaction:0,line:'',items:[],effects:[],next:.2,wish:null,rush:false,t:0,
-        rain:[],shower:false,rainTick:0,rainCode:''});
+        rain:[],rainLeft:0,rainScoreDone:false,rainTick:0,rainCode:''});
       this.game.keys.clear();
       this.order();
       el('overlay').hidden=true;
@@ -104,6 +104,7 @@
       try { localStorage.setItem('oc_frostfin_whale_stats_v1',JSON.stringify(book)); }
       catch { saved=false; }
       this.game.sound.teaEffect('finish');
+      if (this.score>=1314) this.triggerRain(12,12);
       if (this.score===1314) {
         el('heading').textContent='✦ 1314 分 ✦'+(record?'　新纪录！':'');
         el('line').textContent='哥伦比娅「1314……那以后每天的茶会，桑多涅都不许溜走哦。」';
@@ -124,7 +125,7 @@
         this.rainCode=((this.rainCode||'')+e.key).slice(-4);
         if (this.rainCode==='3799') {
           this.rainCode='';
-          this.triggerRain(this.shower?10:14);
+          this.triggerRain(this.rainLeft>0?10:14,this.phase==='done'?12:8);
         }
       }
       if (k==='Escape') return this.game.returnToTitle();
@@ -190,11 +191,14 @@
       }
       this.bump=.23;
       this.score=Math.max(0,this.score+points);
-      if (!this.shower&&this.score>=1314) this.triggerRain(14);
+      if (!this.rainScoreDone&&this.score>=1314) {
+        this.rainScoreDone=true;
+        this.triggerRain(14,8);
+      }
       this.effects.push({x:this.x,life:.74,label:points>0?'+'+points:'−15'});
     }
-    triggerRain(burst=14) {
-      this.shower=true;
+    triggerRain(burst=14,dur=8) {
+      this.rainLeft=Math.max(this.rainLeft,dur);
       for (let i=0;i<burst&&this.rain.length<42;i++) this.dropPet(true);
       this.game.sound.teaEffect('wish');
     }
@@ -258,11 +262,14 @@
           dt-=slice;
         }
       }
-      if (this.shower&&this.phase!=='paused'&&this.phase!=='idle') {
-        this.rainTick-=rdt;
-        if (this.rainTick<=0&&this.rain.length<28) {
-          this.dropPet(false);
-          this.rainTick=.24+Math.random()*.14;
+      if ((this.rainLeft>0||this.rain.length)&&this.phase!=='paused'&&this.phase!=='idle') {
+        if (this.rainLeft>0) {
+          this.rainLeft=Math.max(0,this.rainLeft-rdt);
+          this.rainTick-=rdt;
+          if (this.rainTick<=0&&this.rain.length<28) {
+            this.dropPet(false);
+            this.rainTick=.24+Math.random()*.14;
+          }
         }
         this.rain=this.rain.filter(p=>{
           p.y+=p.vy*rdt;

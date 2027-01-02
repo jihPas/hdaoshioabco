@@ -1,19 +1,19 @@
-/** 祈月之夜 · 咬咬霜鳍鲸 v5.2 */
+/** 祈月之夜 · 咬咬霜鳍鲸 v5.3 */
 (() => {
   'use strict';
   const T = window.THREE;
   const KEY = 'oc_frostfin_whale_stats_v1';
-  const art = name => 'assets/' + name + '.png?v=5.2';
+  const art = name => 'assets/' + name + '.png?v=5.3';
   // 同一效果由双方各自的料理触发。
   const cards = {
     force: ['晶螺糕', '投喂 · 指定她踩一颗牙', 'conch'],
     peek: ['膨膨泡芙', '投喂 · 偷看一颗牙', 'puff'],
     tea: ['花草香茶', '自饮 · 跳过本回合', 'tea'],
-    shuffle: ['特调「怪味」苦萃茶', '投喂 · 清空记忆并重洗', 'bitter_tea'],
-    bread: ['德波小蛋糕', '投喂 · 为你回心或挡咬', 'cake']
+    shuffle: ['特调「怪味」苦萃茶', '投喂 · 重洗并标出一颗好牙', 'bitter_tea'],
+    bread: ['德波小蛋糕', '自享 · 回复一心或挡咬', 'cake']
   };
   const sweets = {
-    force: ['皎月渺渺', '分享', 'moon_candy'],
+    force: ['皎月渺渺', '吃了', 'moon_candy'],
     peek: ['果果软糖', '品尝', 'candy'],
     shuffle: ['果果软糖', '品尝', 'candy']
   };
@@ -21,7 +21,7 @@
   const dishImage = key => art('dish_'+key);
   const modes = { honest: '诚实的鸽子', scheming: '坏心眼的神明' };
   const pick = list => list[Math.floor(Math.random()*list.length)];
-  const ids = [0,1,2,3,4];
+  const ids = [0,1,2,3,4,5];
   // 脚掌落稳 → 双向跑灯 → 亮满停顿 → 齿座下压 → 判定咬合。
   const TOUCH = .64, LIT = TOUCH + .84, PRESS = LIT + .17, RESOLVE = PRESS + .29;
   const SLAM = RESOLVE + .31, SAFE_END = RESOLVE + .73, BITE_END = RESOLVE + 1.56;
@@ -79,10 +79,11 @@
     key(e) {
       if (e.code === 'Escape') this.game.returnToTitle();
       if (e.code === 'Tab' || e.code === 'KeyI') this.toggleTray();
-      if (/^[1-5]$/.test(e.key)) this.choose(Number(e.key)-1);
+      if (/^[1-6]$/.test(e.key)) this.choose(Number(e.key)-1);
     }
 
     toggleTray(open = el('wh-tray').inert) {
+      if (open && this.serving?.guest === 0) el('wh-serving').hidden = true;
       el('wh-tray').inert = !open;
       el('wh-tab').setAttribute('aria-expanded',open);
     }
@@ -96,9 +97,11 @@
       this.people.forEach(person => person.querySelector('strong').getAnimations().forEach(a=>a.cancel()));
     }
 
-    serve(card) {
+    serve(card, revealSafe) {
       this.clearService();
-      const side = this.side, guest = !side && card==='tea' ? 0 : 1;
+      const side = this.side;
+      const shared = card==='force' || (!side && (card==='peek' || card==='shuffle'));
+      const guest = shared ? 1-side : side;
       const [title,,key] = (side && sweets[card]) || cards[card];
       this.serving = {guest, time:SERVE_TIME};
       if (card === 'bread') {
@@ -108,36 +111,40 @@
           {transform:'scale(1)',color:'#ff95ab'}
         ],{duration:540,iterations:2});
       }
-      if (guest) {
-        const panel = el('wh-serving');
-        const action = side && sweets[card] ? sweets[card][1] :
-          card==='tea' || card==='shuffle' ? '喝下' : '享用';
-        const effect = {
-          force: side ? '指定你踩这颗牙' : '哥伦比娅替你踩牙',
-          peek: (side ? '她' : '你')+'偷看了一颗牙',
-          tea: '跳过本回合',
-          shuffle: '清空记忆并重洗',
-          bread: (side ? '她' : '你')+(this.hp[side]<2 ? '回复 1 颗心 ♥+1' : '获得 1 层护盾 🛡')
-        };
-        panel.querySelector('.wh-dish').src = dishImage(key);
-        panel.querySelector('b').textContent = action+(key==='bitter_tea' ? title : '「'+title+'」');
-        panel.querySelector('span').textContent = effect[card];
-        panel.hidden = false;
-        panel.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.89},{opacity:0}],
-          {duration:SERVE_TIME*1000});
-      }
-      if (side) return;
+      const panel = el('wh-serving');
+      const action = side && sweets[card] ? sweets[card][1] :
+        card==='tea' ? '品尝' : card==='shuffle' ? '喝下' : '享用';
+      const effect = {
+        force: side ? '指定你踩这颗牙' : '哥伦比娅替你踩牙',
+        peek: (side ? '她' : '你')+'偷看了一颗牙',
+        tea: '跳过本回合',
+        shuffle: revealSafe ? '重洗坏牙 · 标出 1 颗安全好牙' : '清空记忆并重洗',
+        bread: (side ? '她' : '你')+(this.hp[side]<2 ? '回复 1 颗心 ♥+1' : '获得 1 层护盾 🛡')
+      };
+      panel.dataset.guest = String(guest);
+      panel.querySelector('.wh-portrait img').src = art(guest ? 'card_bread' : 'card_tea');
+      panel.querySelector('.wh-dish').src = dishImage(key);
+      panel.querySelector('b').textContent = action+(key==='bitter_tea' ? title : '「'+title+'」');
+      panel.querySelector('span').textContent = effect[card];
+      panel.hidden = false;
+      panel.getAnimations().forEach(a=>a.cancel());
+      const delay = side && shared ? 440 : 0;
+      panel.animate([{opacity:0},{opacity:1,offset:.16},{opacity:1,offset:.89},{opacity:0}],
+        {delay, duration:SERVE_TIME*1000-delay, fill:'backwards'});
+      if (side && !shared) return;
       const plate = this.flight = document.createElement('div');
       plate.className = 'wh-flight';
       plate.innerHTML = '<img class="wh-dish" src="'+dishImage(key)+'" alt="">';
       this.screen.append(plate);
-      const from = el('wh-tab').getBoundingClientRect();
+      const from = (side ? this.people[side].querySelector('img') : el('wh-tab')).getBoundingClientRect();
+      const startX = side ? from.x+from.width/2 : from.right;
+      const startY = side ? from.y+from.height/2 : from.bottom;
       const to = this.people[guest].querySelector('img').getBoundingClientRect();
       const move = (x,y,s) => 'translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+s+')';
       const x=to.x+to.width/2, y=to.y+to.height/2;
       plate.animate([
-        {transform:move(from.right,from.bottom,.55),opacity:0},
-        {transform:move((from.right+x)/2,y+80,1),opacity:1,offset:.36},
+        {transform:move(startX,startY,.55),opacity:0},
+        {transform:move((startX+x)/2,y+80,1),opacity:1,offset:.36},
         {transform:move(x,y+22,.7),opacity:1,offset:.81},
         {transform:move(x,y,.18),opacity:0}
       ],{duration:640,easing:'ease-in-out',fill:'forwards'}).onfinish=()=>plate.remove();
@@ -232,7 +239,8 @@
       if (this.phase !== 'turn' || !card || !this.legal(card)) return;
       if ((card === 'peek' || card === 'force') && !this.remaining.includes(tooth)) return;
       if (card === 'peek' && this.known[side].has(tooth)) return;
-      this.serve(card);
+      const revealSafe = card==='shuffle' && side===0 && this.remaining.length>=3;
+      this.serve(card,revealSafe);
       hand.splice(index,1);
       this.selected = -1;
       this.wait = SERVE_TIME;
@@ -263,6 +271,10 @@
         case 'shuffle':
           this.bad = pick(this.remaining);
           this.known.forEach(m => m.clear());
+          if (revealSafe) {
+            const safeTip = pick(this.remaining.filter(i => i !== this.bad));
+            this.known[0].set(safeTip,false);
+          }
           this.playerProbed = false;
           this.secret = -1;
           this.tell = 0;
@@ -273,10 +285,10 @@
         case 'bread':
           if (this.hp[side] < 2) {
             this.hp[side]++;
-            this.say(side, side ? '好甜……又有精神了。' : '蛋糕归你，这颗心可归我。');
+            this.say(side, side ? '好甜……又有精神了。' : '德波小蛋糕……嗯，总算缓过劲了。');
           } else {
             this.shield[side] = true;
-            this.say(side, side ? '德波小蛋糕，替我挡一下吧。' : '小蛋糕给你。哼，这下咬不到我了。');
+            this.say(side, side ? '德波小蛋糕，替我挡一下吧。' : '先尝块德波小蛋糕。哼，这下咬不到我了。');
           }
           this.sound('safe');
           break;
@@ -346,6 +358,8 @@
 
     finish(winner) {
       this.phase = 'done';
+      this.resultAge = 0;
+      this.toggleTray(false);
       this.winner = winner;
       const row = this.stats[this.mode];
       if (winner === 0) { row.wins++; row.streak++; }
@@ -356,6 +370,7 @@
     }
 
     update(dt) {
+      if (this.phase==='done') this.resultAge += dt;
       if (this.serving && (this.serving.time-=dt)<=0) {
         const {tooth} = this.serving;
         this.serving = null;
@@ -405,7 +420,7 @@
       el('wh-serving').classList.toggle('closeup',!!this.step);
       const who = this.step?.actor ?? this.side, done = this.phase === 'done';
       const turn = done ? '茶会结束' : this.step ? (who ? '哥伦比娅' : '桑多涅')+'踩下这颗牙' :
-        this.phase==='sharing' ? '哥伦比娅在分享月光糖' : this.phase==='drinking' ? '哥伦比娅在品茶' :
+        this.phase==='sharing' ? '哥伦比娅在分享皎月渺渺' : this.phase==='drinking' ? '哥伦比娅在品茶' :
         this.side ? '哥伦比娅思考中' : this.selected>=0 ? '请选择牙齿' : '轮到你点牙了';
       el('wh-turn').textContent = '第 '+this.round+' 轮  ·  '+turn;
       el('wh-line').textContent = (this.speaker ? '哥伦比娅　' : '桑多涅　')+this.line;
@@ -430,7 +445,8 @@
         b.disabled = !this.ready || !this.legal(card);
         if (!b.disabled) available++;
         const detail = card==='tea' && this.lastTea ? '不能连续跳过' :
-          card==='bread' ? this.shield[0]?'已有护盾':this.hp[0]<2?'投喂 · 为你回复一心':'投喂 · 为你挡咬一次' : help;
+          card==='shuffle' && this.remaining.length<3 ? '投喂 · 清空记忆并重洗' :
+          card==='bread' ? this.shield[0]?'已有护盾':this.hp[0]<2?'自享 · 回复一心':'自享 · 挡咬一次' : help;
         b.innerHTML = '<img class="wh-dish" src="'+dishImage(key)+'" alt=""><span>'+title+'<small>'+detail+'</small></span>';
         b.title = detail;
         b.setAttribute('aria-pressed',this.selected===i);
@@ -724,7 +740,7 @@
       const ceramic=material(0x97836f,.08,.79);
       const pad=solid(rounded(1.21,.96,.27),.13,.03);
       for(const s of [-1,1]){
-        for(const [x,y,a] of [[.89,4.96,.23],[2.21,3.82,.91],[2.82,2.06,1.4]]){
+        for(const [x,y,a] of [[.66,5.01,.04],[1.91,4.29,.79],[2.59,3.03,1.2],[2.85,1.65,1.47]]){
           const mount=put(jaw,new T.Group(),s*x,y,.13);
           mount.rotation.z=-s*a;
           mesh(mount,pad,panel);
@@ -759,10 +775,15 @@
         return spr;
       };
       this.targets=[];
+      // 从中线向外给出半边牙弧，另一半镜像。只缩放水平面，保持齿面高度与脚底落点一致。
+      const arc=[[.72,2.64,.10],[2.14,2.10,.56],[3.09,.77,1.10]];
       this.teeth=ids.map(i=>{
-        const x=(i-2)*1.56,z=[.67,2.08,2.6,2.08,.67][i];
+        const left=i<arc.length;
+        const [offset,z,angle]=arc[left ? arc.length-1-i : i-arc.length];
+        const x=left ? -offset : offset;
         const root=put(base,new T.Group(),x,.9,z);
-        root.rotation.y=[-.83,-.35,0,.35,.83][i];
+        root.rotation.y=left ? -angle : angle;
+        root.scale.set(.87,1,.90);
         const body=mesh(root,tile,material(0xf1e6d5));
         const seam=mesh(root,groove,bronze,0,.435,0);
         const lid=mesh(root,cap,material(0xfff6df),0,.545,0);
@@ -849,6 +870,32 @@
       return this.ray.intersectObjects(this.targets,false)[0]?.object.userData.index ?? -1;
     }
 
+    resultPose(actor,i,w) {
+      const r=this.r, win=w.winner===i, blend=smooth(w.resultAge/.48);
+      const sway=Math.sin(w.resultAge*2.5);
+      const pose=(name,x,y,z)=>r.setBoneEuler(actor,name,x,y,z,blend);
+      if (i===0) {
+        // 胜时双手叉腰，落败时抱臂偏头。
+        pose('上半身',win ? -.055 : .035,win ? .12 : -.18,.02);
+        pose('頭',win ? -.22 : -.1,win ? .15 : -.62,win ? .06 : -.09);
+        for (const side of ['左','右']) {
+          const d=side==='左' ? 1 : -1;
+          pose(side+'腕',win ? .18 : -.52,win ? 0 : -.06*d,-d*(win ? .43 : .60));
+          pose(side+'ひじ',win ? 0 : -.37,-d*(win ? 1.38 : 2.17),win ? 0 : .14);
+          pose(side+'手首',0,-d*.24,0);
+        }
+      } else {
+        pose('上半身',win ? .035 : .14,-.10,win ? .065*sway : -.05);
+        pose('頭',win ? -.045 : .12,win ? -.08 : -.38,win ? .055*sway : .18);
+        for (const side of ['左','右']) {
+          const d=side==='左' ? 1 : -1;
+          pose(side+'腕',win ? -.42 : .06,0,-d*(win ? .55 : .76));
+          pose(side+'ひじ',win ? -.09 : 0,-d*(win ? 2.19 : .21),win ? .78*d : 0);
+          pose(side+'手首',0,-d*.1,0);
+        }
+      }
+    }
+
     render(w,dt) {
       const r=this.r,t=r.time, step=w.step, age=step?.age || 0;
       const impact=step?.hit ? smooth((age-RESOLVE-.07)/.24)*(1-smooth((age-SLAM-(step.blocked ? .08 : .36))/.44)) : 0;
@@ -895,6 +942,11 @@
         if (step.actor) face.columbina.stunTimer=1;
         else face.player.invulnTimer=1;
       }
+      const done=w.phase==='done' && w.winner!==null && !step;
+      if (done && w.winner===0) {
+        face.player.benchTimer=1;
+        face.columbina.stunTimer=1;
+      }
       face.columbina.channeling=w.tell>0;
       for (const {mark} of this.soles) mark.visible=false;
       this.actors.forEach((actor,i)=>{
@@ -922,6 +974,7 @@
         actor.standeeGroup.rotation.y=0;
         const stunned=active && step.hit;
         r.applyProceduralPose(actor,i?'float':'run',hop,t*12,false,stunned,i===1 && w.tell>0,dt,this.first,false);
+        if (done && actor.pmxMesh) this.resultPose(actor,i,w);
         if (active && actor.pmxMesh) {
           actor.modelWrap.position.y*=1-plant;
           r.setLegEuler(actor,'右','足',-1.3*hop-.55*startled,0,.05,1);

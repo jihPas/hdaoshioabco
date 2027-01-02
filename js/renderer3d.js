@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.2》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.3》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -24,7 +24,7 @@
       targetHeight: 3.35,
       yOffset: 0.0,
       mode: 'run',
-      fallbackImg: 'assets/sandrone_standee.png?v=5.2',
+      fallbackImg: 'assets/sandrone_standee.png?v=5.3',
       ringColor: 0x7dd3fc,
       emissiveTint: 0x1e2436,
       emissiveIntensity: 0.22
@@ -35,7 +35,7 @@
       targetHeight: 3.45,
       yOffset: 0.62,
       mode: 'float',
-      fallbackImg: 'assets/columbina_avatar.png?v=5.2',
+      fallbackImg: 'assets/columbina_avatar.png?v=5.3',
       ringColor: 0xf06595,
       emissiveTint: 0x26162c,
       emissiveIntensity: 0.24

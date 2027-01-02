@@ -1120,7 +1120,7 @@ body:has(#screen-title:not(.hidden)) .model-status-pill { top:19%; pointer-event
 body:has(#screen-title:not(.hidden)) #game-canvas { cursor:grab; }
 body:has(#screen-title:not(.hidden)) #game-canvas:active { cursor:grabbing; }
 
-/* v5.2 · 祈月之夜 */
+/* v5.3 · 祈月之夜 */
 body:has(#screen-whale:not(.hidden)) :is(#top-controls,#hud-canvas,#version-watermark,.portrait-hint,.model-status-pill) { display:none; }
 .garden-tools #whale-open {display:grid; place-items:center; padding:4px 11px; backdrop-filter:blur(10px)}
 #whale-after {
@@ -1177,6 +1177,14 @@ body:has(#screen-whale:not(.hidden)) :is(#top-controls,#hud-canvas,#version-wate
   border-radius:18px; box-shadow:0 3px 12px #0918306b; color:#e3f5ff; font-size:clamp(11px,1.2vw,16px);
 }
 .wh-effect span {color:#ffe3a3}
+#wh-serving[data-guest="0"] {
+  left:max(1vw,env(safe-area-inset-left)); right:auto; top:calc(var(--top) + 92px);
+}
+#wh-serving[data-guest="0"] .wh-dish {left:57.8%; top:85.2%; width:27.2%; height:27.2%}
+#wh-serving[data-guest="0"].closeup :is(.wh-portrait,.wh-effect) {margin-left:0; margin-right:auto}
+@media(orientation:landscape) and (max-height:440px) {
+  #wh-serving[data-guest="0"] {width:min(21vw,31vh)}
+}
 @media(max-aspect-ratio:3/2) {#wh-serving {width:17vw}}
 @media(max-height:510px) {
   #wh-serving {width:min(21vw,34vh); top:calc(var(--top) + 65px)}
@@ -1185,6 +1193,7 @@ body:has(#screen-whale:not(.hidden)) :is(#top-controls,#hud-canvas,#version-wate
 @media(max-width:730px){#wh-serving {top:calc(var(--top) + 93px)}}
 @media(orientation:portrait) {
   #wh-serving {top:auto; bottom:2vh; width:31vw}
+  #wh-serving[data-guest="0"] {top:calc(var(--top) + 168px); bottom:auto; width:min(33vw,22vh)}
   .wh-portrait {width:70%; margin:auto}
 }
 .wh-person small {color:#cbe3ff; font-size:11px}

@@ -382,6 +382,19 @@ window.createGardenTea = function (THREE) {
   }
   const teeth=[[.106,.163],[.132,.193],[.155,.169],[.177,.199],[.193,.184]];
   stitch([...teeth.map(([x,y])=>[-x,y]).reverse(),[0,.147],...teeth],.007);
+  // 尾柄从身体后下方收窄，再向上翘起，尾叶向两侧展开。
+  const tail=new THREE.SphereGeometry(1,24,20);
+  const tailPos=tail.attributes.position;
+  for(let i=0;i<tailPos.count;i++) {
+    const t=(tailPos.getY(i)+1)/2;
+    const r=(1-.67*t);
+    tailPos.setXYZ(i,tailPos.getX(i)*.131*r,.159+.149*t*t+tailPos.getZ(i)*.116*r,-.122-.289*t);
+  }
+  tail.computeVertexNormals();
+  mesh(whale,tail,plush,0,0,0);
+  for(const sign of [-1,1]) {
+    fin(sign*.003,.25,-.356,.176,.051,.04,-sign*.95,-sign*.036,.112);
+  }
   batch(whale);
   whale.position.set(-.53,1.67,.72);
   whale.rotation.y=.13;

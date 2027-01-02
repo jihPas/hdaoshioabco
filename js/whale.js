@@ -17,6 +17,7 @@
     peek: ['果果软糖', '品尝', 'candy'],
     shuffle: ['果果软糖', '品尝', 'candy']
   };
+  const peekRisks = Array.from({length:61}, (_,i)=>28+i);
   const SERVE_TIME = 1.65;
   const dishImage = key => art('dish_'+key);
   const modes = { honest: '诚实的鸽子', scheming: '坏心眼的神明' };
@@ -68,6 +69,7 @@
 
     leave() {
       this.clearService();
+      this.toggleTray(false);
       this.stage.detach();
       this.screen.classList.add('hidden');
       this.phase = 'closed';
@@ -91,7 +93,6 @@
     }
 
     clearService() {
-      this.toggleTray(false);
       this.flight?.remove();
       this.flight = null;
       this.serving = null;
@@ -127,7 +128,7 @@
       panel.querySelector('.wh-dish').src = dishImage(key);
       panel.querySelector('b').textContent = action+(key==='bitter_tea' ? title : '「'+title+'」');
       panel.querySelector('span').textContent = effect[card];
-      panel.hidden = false;
+      panel.hidden = guest === 0 && !el('wh-tray').inert;
       panel.getAnimations().forEach(a=>a.cancel());
       const delay = side && shared ? 440 : 0;
       panel.animate([{opacity:0},{opacity:1,offset:.16},{opacity:1,offset:.89},{opacity:0}],
@@ -156,7 +157,8 @@
       this.clearService();
       this.human=this.game.perspective==='columbina' ? 1 : 0;
       this.book=this.human ? this.stats.columbina : this.stats;
-      this.probes=0;
+      this.risk=null;
+      this.caughtStreak=0;
       const tray=this.human ? '月光糖点' : '枫丹茶歇';
       el('wh-tray').querySelector('.wh-gilt').textContent='✧　'+tray+'　✧';
       for (const id of ['wh-tab','wh-tray']) el(id).setAttribute('aria-label',tray);
@@ -195,7 +197,7 @@
         for (let j=0; j<count && hand.length<3; j++) hand.push(pick(pool));
       }
       this.say(0, '再来。刚才那一下，我可记住了。');
-      this.turn((this.round-1)%2);
+      this.turn((this.human+this.round-1)%2);
     }
 
     get remaining() { return ids.filter(i => !this.used.has(i)); }
@@ -211,6 +213,9 @@
 
     turn(side, tea=false) {
       this.sensed=false;
+      if (side===1 && this.human===1 && this.mode==='scheming') {
+        this.risk=pick(peekRisks.filter(value=>value!==this.risk));
+      }
       this.side = side;
       this.selected = -1;
       this.lastTea = tea;
@@ -230,7 +235,6 @@
       if (!this.ready) return;
       const card = this.hands[this.human][index];
       if (!card || !this.legal(card)) return;
-      this.toggleTray(false);
       if (card === 'force' || card === 'peek') {
         this.selected = this.selected === index ? -1 : index;
         this.paint();
@@ -244,7 +248,6 @@
 
     choose(i) {
       if (!this.selectable(i)) return;
-      this.toggleTray(false);
       if (this.selected >= 0) this.play(this.selected, i);
       else this.press(this.human,i);
     }
@@ -322,15 +325,20 @@
       return cards[card];
     }
 
-    get risk() { return [28,62,88][Math.min(2,this.probes)]; }
+    // 木偶大人偶尔装作没看见。按钮保留原始风险，只有偷瞄判定享受保护。
+    // 连续次数按本局实际偷瞄计算，跳过回合或换轮均保留。
+    get catchChance() {
+      if (this.risk===null || this.caughtStreak>=2) return 0;
+      const base=this.risk<=35 ? 10 : this.risk<=50 ? this.risk*7/10 : this.risk;
+      return this.caughtStreak===1 ? base/2 : base;
+    }
 
     sense() {
       if (!this.human || !this.ready || this.mode!=='scheming' || this.sensed) return;
       this.sensed=true;
       this.selected=-1;
-      this.toggleTray(false);
-      const caught=Math.random()*100<this.risk;
-      this.probes++;
+      const caught=Math.random()<this.catchChance/100;
+      this.caughtStreak=caught ? this.caughtStreak+1 : 0;
       if (caught) {
         const reward=this.remaining.length>=3;
         this.serve('shuffle',reward,0);
@@ -413,7 +421,6 @@
     finish(winner) {
       this.phase = 'done';
       this.resultAge = 0;
-      this.toggleTray(false);
       this.winner = winner;
       const row = this.book[this.mode];
       if (winner === this.human) { row.wins++; row.streak++; }
@@ -483,7 +490,7 @@
       const magic=el('wh-peek');
       magic.hidden=!(this.human && this.mode==='scheming');
       magic.disabled=!this.ready || this.sensed;
-      magic.textContent=this.sensed ? '🌙 本回合已偷瞄' : '🌙 月矩力偷瞄 · '+this.risk+'% 抓包';
+      magic.textContent=this.side!==this.human ? '🌙 月矩力偷瞄 · 等待回合' : this.sensed ? '🌙 本回合已偷瞄' : '🌙 月矩力偷瞄 · '+this.risk+'% 抓包';
       el('wh-count').textContent = this.hands[1-this.human].length+' 份';
       this.people.forEach((person,i)=>{
         const hurt = this.step?.hit && this.step.actor === i && !this.step.blocked;

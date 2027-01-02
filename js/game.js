@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.3》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《发条与银月之庭 v5.3.1》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与月雷、月见草露、月笼谐奏。
@@ -42,7 +42,7 @@
       modelKey: 'sandrone',
       name: '桑多涅',
       title: '「木偶」· 奇械师',
-      avatar: 'assets/sandrone_avatar.png?v=5.3',
+      avatar: 'assets/sandrone_avatar.png?v=5.3.1',
       enabled: true,
       speedMult: 1.0,
       dashCooldown: 2.2,
@@ -174,14 +174,14 @@
   };
 
   const AVATAR_ASSETS = {
-    sandroneNormal: 'assets/sandrone_avatar.png?v=5.3',
-    sandroneIdea: 'assets/sandrone_idea.png?v=5.3',
-    sandroneAngry: 'assets/sandrone_angry.png?v=5.3',
-    colNormal: 'assets/columbina_avatar.png?v=5.3',
-    colSing: 'assets/columbina_sing.png?v=5.3',
-    colBonk: 'assets/columbina_bonk.png?v=5.3',
-    goCaught: 'assets/gameover_caught.png?v=5.3',
-    goPoke: 'assets/gameover_poke.png?v=5.3'
+    sandroneNormal: 'assets/sandrone_avatar.png?v=5.3.1',
+    sandroneIdea: 'assets/sandrone_idea.png?v=5.3.1',
+    sandroneAngry: 'assets/sandrone_angry.png?v=5.3.1',
+    colNormal: 'assets/columbina_avatar.png?v=5.3.1',
+    colSing: 'assets/columbina_sing.png?v=5.3.1',
+    colBonk: 'assets/columbina_bonk.png?v=5.3.1',
+    goCaught: 'assets/gameover_caught.png?v=5.3.1',
+    goPoke: 'assets/gameover_poke.png?v=5.3.1'
   };
 
   function savePosition(actor) {
@@ -863,13 +863,14 @@
         const turn=2*Math.PI;
         v.yaw=Math.round(v.yaw/turn)*turn;
         v.angle=.07;
+        v.pan=null;
         if (v===renderer.gardenView) v.distance=renderer.menuDistance(this.state.titleScene,1);
         else v.zoom=1;
       };
       document.getElementById('garden-reset').onclick = () => resetView(renderer.gardenView);
       document.getElementById('garden-open').onclick = () => {
-        const {yaw,angle,zoom}=renderer.menuView;
-        renderer.gardenView = {yaw,angle,distance:renderer.menuDistance(this.state.titleScene,zoom)};
+        const {yaw,angle,zoom,pan}=renderer.menuView;
+        renderer.gardenView = {yaw,angle,pan:pan?.clone(),distance:renderer.menuDistance(this.state.titleScene,zoom)};
         this.dom.screenTitle.classList.add('hidden');
         view.classList.remove('hidden');
       };
@@ -886,10 +887,14 @@
       }
       // 仅在实际背景上捕获指针，保留菜单与画质选择的原生交互。
       for (const surface of [renderer.canvas, view]) {
-        let x,y,drag;
+        let x,y,drag,panning;
         const current = () => surface === view ? renderer.gardenView : renderer.menuView;
         surface.addEventListener('pointerdown', e => {
-          if (this.mode !== 'title' || e.target !== surface || !e.isPrimary || e.button !== 0 || !current()) return;
+          if (this.mode !== 'title' || e.target !== surface || !e.isPrimary || !current()) return;
+          const middle = e.button === 1 && e.pointerType === 'mouse' && !renderer.isMobile;
+          if (e.button !== 0 && !middle) return;
+          if (middle) e.preventDefault();
+          panning=middle;
           surface.setPointerCapture(e.pointerId);
           drag=e.pointerId;
           x=e.clientX; y=e.clientY;
@@ -900,8 +905,14 @@
         surface.addEventListener('pointermove', e => {
           const v=current();
           if (drag !== e.pointerId || this.mode !== 'title' || !v) return;
-          v.yaw -= (e.clientX-x)*Math.PI*2/Math.max(520,surface.clientWidth);
-          v.angle=Math.max(-.15,Math.min(1.22,v.angle+(e.clientY-y)*.005));
+          const dx=e.clientX-x, dy=e.clientY-y;
+          if (panning) {
+            if (!(e.buttons & 4)) { drag=null; return; }
+            renderer.panTitleCamera(v,dx,dy);
+          } else {
+            v.yaw -= dx*Math.PI*2/Math.max(520,surface.clientWidth);
+            v.angle=Math.max(-.15,Math.min(1.22,v.angle+dy*.005));
+          }
           x=e.clientX; y=e.clientY;
         });
         surface.addEventListener('dblclick', e => {
@@ -1117,7 +1128,7 @@
     }
 
     initPreviewState() {
-      if (this.renderer.menuView) Object.assign(this.renderer.menuView,{yaw:0,angle:.07});
+      if (this.renderer.menuView) Object.assign(this.renderer.menuView,{yaw:0,angle:.07,pan:null});
       this.state = {
         titleScene: Math.random() < .5 ? 'moonbed' : 'teaparty',
         difficulty: this.selectedDifficulty,

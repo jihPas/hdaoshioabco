@@ -1,9 +1,9 @@
-/** 祈月之夜 · 咬咬霜鳍鲸 v5.3 */
+/** 祈月之夜 · 咬咬霜鳍鲸 v5.3.1 */
 (() => {
   'use strict';
   const T = window.THREE;
   const KEY = 'oc_frostfin_whale_stats_v1';
-  const art = name => 'assets/' + name + '.png?v=5.3';
+  const art = name => 'assets/' + name + '.png?v=5.3.1';
   // 同一效果由双方各自的料理触发。
   const cards = {
     force: ['晶螺糕', '投喂 · 指定她踩一颗牙', 'conch'],
@@ -423,7 +423,6 @@
         this.phase==='sharing' ? '哥伦比娅在分享皎月渺渺' : this.phase==='drinking' ? '哥伦比娅在品茶' :
         this.side ? '哥伦比娅思考中' : this.selected>=0 ? '请选择牙齿' : '轮到你点牙了';
       el('wh-turn').textContent = '第 '+this.round+' 轮  ·  '+turn;
-      el('wh-line').textContent = (this.speaker ? '哥伦比娅　' : '桑多涅　')+this.line;
       el('wh-count').textContent = this.hands[1].length+' 份';
       this.people.forEach((person,i)=>{
         const hurt = this.step?.hit && this.step.actor === i && !this.step.blocked;
@@ -438,7 +437,11 @@
       const tray = el('wh-hand');
       tray.replaceChildren();
       const target = this.hands[0][this.selected];
-      if (target) el('wh-line').textContent = cards[target][0]+' · '+(target==='peek'?'点一颗未探查的牙':'点一颗牙让她踩')+'（再选取消）';
+      const label = target ? cards[target][0] : (this.speaker ? '哥伦比娅' : '桑多涅');
+      el('wh-speaker').textContent = label+'：';
+      el('wh-text').textContent = target
+        ? (target==='peek'?'点一颗未探查的牙':'点一颗牙让她踩')+'（再选取消）'
+        : this.line;
       let available = 0;
       this.hands[0].forEach((card,i)=>{
         const [title,help,key] = cards[card], b = document.createElement('button');

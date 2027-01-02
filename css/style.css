@@ -1178,10 +1178,14 @@ body:has(#screen-whale:not(.hidden)) :is(#top-controls,#hud-canvas,#version-wate
 }
 .wh-effect span {color:#ffe3a3}
 #wh-serving[data-guest="0"] {
-  left:max(1vw,env(safe-area-inset-left)); right:auto; top:calc(var(--top) + 92px);
+  left:max(1vw,env(safe-area-inset-left)); right:auto; top:calc(var(--top) + 152px);
 }
 #wh-serving[data-guest="0"] .wh-dish {left:57.8%; top:85.2%; width:27.2%; height:27.2%}
 #wh-serving[data-guest="0"].closeup :is(.wh-portrait,.wh-effect) {margin-left:0; margin-right:auto}
+@media(max-width:1010px),(max-height:580px) {
+  #wh-serving[data-guest="0"] {top:calc(var(--top) + 92px)}
+  #wh-tab svg {width:23px;height:23px}
+}
 @media(orientation:landscape) and (max-height:440px) {
   #wh-serving[data-guest="0"] {width:min(21vw,31vh)}
 }
@@ -1200,12 +1204,18 @@ body:has(#screen-whale:not(.hidden)) :is(#top-controls,#hud-canvas,#version-wate
 .wh-person strong {display:block; font: bold 23px/1 Georgia,serif; letter-spacing:3px; color:#ff95ab}
 .wh-center {text-align:center}
 #wh-turn {letter-spacing:1px}
-#wh-line {margin-top:5px; background:#091b3eab; padding:5px 12px; border-radius:20px; color:#fff3d4; font-size:13px}
-#screen-whale #wh-tab {position:absolute; top:calc(var(--top) + 49px); left:0; padding-left:var(--left); border-radius:0 24px 24px 0}
+#wh-line {
+  margin-top:5px; padding:6px 16px; border-radius:20px; color:#fff3d4; font-size:13px;
+  background:linear-gradient(165deg,#385d8acf,#10254ce0 65%,#122043d9);
+  border:1px solid rgba(198,228,255,.45); backdrop-filter:blur(10px);
+  box-shadow:inset 0 1px 3px #d9f4ff42,0 4px 14px #030d2980;
+}
+#wh-speaker {color:#aee7ff; white-space:nowrap}
+#screen-whale #wh-tab {position:absolute; top:calc(var(--top) + 104px); left:0; padding-left:var(--left); border-radius:0 24px 24px 0}
 #wh-tab b {border-radius:50%; background:#f6d49b; color:#432334; width:20px; line-height:20px}
 #wh-tray {
-  position:absolute; left:var(--left); top:calc(var(--top) + 97px); width:258px;
-  max-height:calc(100% - var(--top) - 105px - env(safe-area-inset-bottom)); overflow:auto;
+  position:absolute; left:var(--left); top:calc(var(--top) + 152px); width:258px;
+  max-height:calc(100% - var(--top) - 160px - env(safe-area-inset-bottom)); overflow:auto;
   border:1px solid #eaca8e; border-radius:28px 28px 45px 45px; box-shadow:inset 0 0 0 4px #132340,inset 0 0 0 5px #cb985e99,0 12px 35px #040a2499;
   background:radial-gradient(ellipse at top,#34557eeb,#0d1b37f5 76%); backdrop-filter:blur(12px);
   padding:14px 11px; text-align:center; color:#ffe3a3; transition:transform .25s ease,opacity .2s;

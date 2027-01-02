@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.3》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《发条与银月之庭 v5.3.1》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -24,7 +24,7 @@
       targetHeight: 3.35,
       yOffset: 0.0,
       mode: 'run',
-      fallbackImg: 'assets/sandrone_standee.png?v=5.3',
+      fallbackImg: 'assets/sandrone_standee.png?v=5.3.1',
       ringColor: 0x7dd3fc,
       emissiveTint: 0x1e2436,
       emissiveIntensity: 0.22
@@ -35,7 +35,7 @@
       targetHeight: 3.45,
       yOffset: 0.62,
       mode: 'float',
-      fallbackImg: 'assets/columbina_avatar.png?v=5.3',
+      fallbackImg: 'assets/columbina_avatar.png?v=5.3.1',
       ringColor: 0xf06595,
       emissiveTint: 0x26162c,
       emissiveIntensity: 0.24
@@ -672,6 +672,15 @@
         }
         this.targetZoom = Math.max(0.42, Math.min(1.48, this.targetZoom + delta));
       }, { passive: true });
+    }
+
+    panTitleCamera(view,dx,dy) {
+      // 按焦点深度换算每个屏幕像素的世界距离，拖动方向随镜头旋转。
+      const camera=this.camera;
+      const depth=camera.position.distanceTo(this.camLook);
+      const scale=2*depth/(camera.projectionMatrix.elements[5]*Math.max(1,this.canvas.clientHeight));
+      const pan=view.pan ??= new THREE.Vector3();
+      pan.addScaledVector(this.tmpVec3.set(-dx,dy,0).applyQuaternion(camera.quaternion),scale);
     }
 
     menuDistance(scene,zoom) {
@@ -2110,6 +2119,12 @@
         }
       }
       actor.bones = boneMap;
+      if (id === 'columbina') actor.eyeMask = stdMats.find(mat => mat?.name === '眼罩');
+      // 发条与轴尖是同一父骨下的兄弟骨。用模型局部坐标取得背部斜轴。
+      const key = boneMap.KeyB02_M, tip = boneMap['KeyB02先'];
+      if (key && tip && key.bone.parent === tip.bone.parent) {
+        key.axis = tip.basePos.clone().sub(key.basePos).normalize();
+      }
       actor.pmxMesh = mesh;
 
       const wrap = new THREE.Group();
@@ -2173,6 +2188,7 @@
       const mesh=actor?.pmxMesh;
       if (!mesh) return;
       const sand=actor===this.actors.sandrone;
+      if (actor.eyeMask) actor.eyeMask.visible = !title;
       const who=sand ? 'player' : 'columbina';
       const body=state[who], t=this.time+(sand ? 0 : 2.13);
       if (!actor.motion) {
@@ -2191,6 +2207,11 @@
           narrowed:0,surprised:0,glance:0};
       }
       const m=actor.motion;
+      const key=sand && actor.bones.KeyB02_M;
+      if (key?.axis) {
+        key.bone.quaternion.copy(key.baseQuat);
+        if (title) key.bone.rotateOnAxis(key.axis,t*Math.PI/4);
+      }
       m.blinkIn-=dt;
       if (m.blinkIn<-.22) {
         m.repeat=!m.repeat && Math.random()<.14;
@@ -4333,6 +4354,12 @@
         this.camera.position.set(this.camLook.x+radius*Math.sin(orbit.yaw),
           Math.max(.85+Math.max(0,orbit.dist-13)*.21,this.camLook.y+orbit.dist*Math.sin(elevation)),
           this.camLook.z+radius*Math.cos(orbit.yaw));
+        if (view.pan) {
+          const offset=this.tmpVec3.copy(view.pan);
+          offset.y=Math.max(offset.y,.85-this.camera.position.y);
+          this.camera.position.add(offset);
+          this.camLook.add(offset);
+        }
         const clip=this.sceneryClip;
         clip.normal.subVectors(this.camLook,this.camera.position).normalize();
         clip.constant=(party ? 6.5 : 4.9)-clip.normal.dot(this.camLook);

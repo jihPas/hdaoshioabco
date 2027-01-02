@@ -137,38 +137,124 @@ window.createGardenTea = function (THREE) {
     return o;
   }
   const rackZ = -.09;
-  for(const sign of [-1,1]) {
-    curve(table,blue,[[sign*.29,1.72,.17],[sign*.39,2.04,rackZ],[sign*.29,1.72,-.36]],.014);
+  const archY=2.044, radius=.456, keyY=2.228;
+  // 提梁绕两侧卡扣后倾，花冠随梁转动。发条悬浮在盘心上方。
+  const handle=new THREE.Group();
+  handle.position.set(0,archY,rackZ);
+  handle.rotation.x=-19*pi/180;
+  const band=new THREE.Shape();
+  band.absarc(0,0,radius+.012,0,pi,false);
+  band.absarc(0,0,radius-.012,pi,0,true);
+  band.closePath();
+  mesh(handle,new THREE.ExtrudeGeometry(band,{depth:.062,bevelEnabled:false,curveSegments:32}),blue,0,0,-.031);
+  for(const face of [-1,1]) {
+    mesh(handle,new THREE.TorusGeometry(radius,.014,8,56,pi),gold,0,0,face*.032);
   }
-  const hoop = mesh(table,new THREE.TorusGeometry(.439,.015,6,48,pi*1.48),gold,0,1.987,rackZ);
-  hoop.rotation.z = -.24*pi;
-  for(const sign of [-1,1]) {
-    jewel(table,gold,.49*sign,2.05,rackZ,.067,.039);
-    jewel(table,red,.495*sign,2.05,rackZ+.035,.029,.021);
-    curve(table,gold,[[0,2.33,.04],[sign*.1,2.46,.04],[sign*.15,2.4,.04],[sign*.1,2.35,.04]],.016);
-  }
+  const petal=new THREE.Shape();
+  petal.moveTo(0,0);
+  petal.bezierCurveTo(-.115,.006,-.088,.104,0,.179);
+  petal.bezierCurveTo(.088,.104,.115,.006,0,0);
   for(let i=-2;i<=2;i++) {
-    const a=i*.238,x=.455*Math.sin(a),y=1.987+.455*Math.cos(a);
-    jewel(table,china,x,y,rackZ,.068,.097).rotation.z=-a;
-    jewel(table,red,x,y,rackZ+.045,.024,.043).rotation.z=-a;
+    const a=i*.27, r=radius-.009;
+    const x=r*Math.sin(a), y=r*Math.cos(a);
+    const size=1-Math.abs(i)*.135;
+    const frame=mesh(handle,new THREE.ExtrudeGeometry(petal,{depth:.026,bevelSize:.005,
+      bevelThickness:.004,bevelSegments:2}),gold,x,y,-.013);
+    frame.scale.set(1,size,1);
+    frame.rotation.z=-a;
+    for(const face of [-1,1]) {
+      const enamel=mesh(handle,new THREE.ShapeGeometry(petal),china,x,y,face*.018);
+      enamel.scale.set(.85,size*.9,1);
+      enamel.rotation.set(0,face<0 ? pi : 0,-a,'ZYX');
+      const dist=r+.071*size;
+      const ruby=jewel(handle,red,dist*Math.sin(a),dist*Math.cos(a),face*.02,.026,.046*size);
+      ruby.scale.z=.013;
+      ruby.rotation.z=-a;
+    }
   }
-  jewel(table,gold,0,2.42,.042,.061,.125);
-  jewel(table,azure,0,2.37,.081,.038,.055);
+  // 批处理前烘焙提梁的整体倾角。
+  for(const part of [...handle.children]) table.attach(part);
+  for(const side of [-1,1]) {
+    const x=side*radius;
+    for(const face of [-1,1]) {
+      const footX=side*.304, footZ=rackZ+face*.254;
+      curve(table,gold,[[footX,1.69,footZ],[side*.421,1.86,rackZ+face*.156],[x,archY,rackZ]],.017);
+      disk(table,gold,1.685,.032,.036,footX,footZ);
+      jewel(table,red,side*.524,archY,rackZ+face*.035,.036,.03);
+    }
+    curve(table,gold,[[side*.52,archY,rackZ],[side*.38,archY,rackZ]],.018);
+    jewel(table,gold,side*.524,archY,rackZ,.068,.052);
+    mesh(table,new THREE.CylinderGeometry(.037,.037,.093,12),gold,x,archY,rackZ).rotation.x=pi/2;
+  }
+  // 桑多涅背部发条侧视轮廓，局部坐标以轴头为原点，按茶架比例缩放。
+  function keyPart(shape,mat,depth,bevel,side) {
+    const g=new THREE.ExtrudeGeometry(shape,{depth,bevelThickness:bevel,bevelSize:bevel,
+      bevelSegments:3,curveSegments:12});
+    g.translate(0,0,-depth/2);
+    const part=mesh(table,g,mat,0,keyY,rackZ);
+    part.scale.setScalar(.0011);
+    part.rotation.y=side<0 ? pi : 0;
+  }
+  const wing=new THREE.Shape();
+  wing.moveTo(62,50);
+  wing.bezierCurveTo(97,64,124,197,64,166);
+  wing.quadraticCurveTo(45,157,55,125);
+  wing.bezierCurveTo(6,149,29,220,133,222);
+  wing.bezierCurveTo(174,135,118,73,62,50);
+  const lining=new THREE.Shape();
+  lining.moveTo(62,50);
+  lining.bezierCurveTo(99,83,105,180,58,159);
+  lining.bezierCurveTo(143,240,139,87,62,50);
+  const leaf=new THREE.Shape();
+  leaf.moveTo(13,0);
+  leaf.bezierCurveTo(60,26,6,39,80,70);
+  leaf.quadraticCurveTo(135,103,188,149);
+  leaf.bezierCurveTo(153,60,66,73,59,40);
+  leaf.quadraticCurveTo(57,13,13,0);
+  const curl=new THREE.Shape();
+  curl.moveTo(40,111);
+  curl.quadraticCurveTo(-8,136,17,192);
+  curl.lineTo(60,210);
+  curl.quadraticCurveTo(9,163,40,111);
+  const arch=new THREE.Shape();
+  arch.moveTo(0,285);
+  arch.quadraticCurveTo(47,246,57,199);
+  arch.lineTo(32,196);
+  arch.quadraticCurveTo(23,233,0,257);
+  arch.lineTo(0,285);
+  for(const side of [-1,1]) {
+    keyPart(arch,gold,29,2,side);
+    keyPart(curl,gold,38,3,side);
+    keyPart(wing,gold,47,5,side);
+    keyPart(lining,azure,59,1,side);
+    keyPart(leaf,gold,56,3,side);
+    jewel(table,gold,side*.027,keyY-.029,rackZ,.019,.047).rotation.z=-side*.7;
+  }
+  jewel(table,gold,0,keyY,rackZ,.022,.025);
+  jewel(table,azure,0,keyY+.081,rackZ,.036,.076);
   for(const y of [1.724,2.044]) {
     disk(table,blue,y,.389,.034,0,rackZ);
     disk(table,red,y+.02,.338,.01,0,rackZ);
     disk(table,china,y+.029,.302,.01,0,rackZ);
     for(const r of [.387,.337]) ring(table,y+.02,r,.008,0,rackZ);
-    for(let i=0;i<5;i++) {
-      const a=i*2*pi/5+(y>2 ? .28 : 0);
+    for(let i=0;i<8;i++) {
+      const a=i*pi/4,x=.362*Math.sin(a),z=rackZ+.362*Math.cos(a);
+      jewel(table,gold,x,y+.023,z,.029,.01).rotation.y=a;
+      jewel(table,red,x,y+.031,z,.018,.006).rotation.y=a;
+    }
+    const count=y>2 ? 4 : 5;
+    for(let i=0;i<count;i++) {
+      const a=i*2*pi/count+(y>2 ? pi/4 : 0);
       const x=.201*Math.sin(a),z=rackZ+.201*Math.cos(a);
       mesh(table,new THREE.CylinderGeometry(.099,.076,.064,10),pastry,x,y+.067,z);
       oval(china,x,y+.107,z,.093,.038,.093);
       if(i%2) {
-        disk(table,lemon,y+.145,.067,.012,x,z);
+        const sliceY=y+.146, sliceZ=z-.025;
+        disk(table,lemon,sliceY,.055,.015,x,sliceZ).rotation.x=pi/2;
         for(let k=0;k<6;k++) {
           const b=k*pi/3;
-          mesh(table,new THREE.BoxGeometry(.004,.003,.062),china,x+.031*Math.sin(b),y+.152,z+.031*Math.cos(b)).rotation.y=b;
+          mesh(table,new THREE.BoxGeometry(.003,.048,.017),china,
+            x-.024*Math.sin(b),sliceY+.024*Math.cos(b),sliceZ).rotation.z=b;
         }
       } else {
         oval(china,x,y+.141,z,.061,.028,.061);

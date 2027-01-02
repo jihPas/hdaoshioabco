@@ -6,9 +6,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>发条与银月之庭 v5.3（3D 俯视角 · 幻境重塑）</title>
-  <link rel="icon" type="image/png" href="assets/sandrone_avatar.png?v=5.3" />
-  <link rel="stylesheet" href="css/style.css?v=5.3" />
+  <title>发条与银月之庭 v5.3.1（3D 俯视角 · 幻境重塑）</title>
+  <link rel="icon" type="image/png" href="assets/sandrone_avatar.png?v=5.3.1" />
+  <link rel="stylesheet" href="css/style.css?v=5.3.1" />
 </head>
 <body>
   <div id="app">
@@ -89,7 +89,7 @@
     <div id="hud" class="hidden">
       <div class="hud-panel hud-left">
         <div class="char-header">
-          <img class="hud-avatar player-avatar" src="assets/sandrone_avatar.png?v=5.3" alt="桑多涅" />
+          <img class="hud-avatar player-avatar" src="assets/sandrone_avatar.png?v=5.3.1" alt="桑多涅" />
           <div>
             <div class="char-name">桑多涅 <span class="elem-pill elem-cryo">3D PMX</span></div>
             <div class="char-sub">奇械发条耐久</div>
@@ -144,7 +144,7 @@
             <div class="char-name columbina-text"><span class="elem-pill elem-hydro">睁眼 PMX</span> 哥伦比娅</div>
             <div id="hud-pursuer-state" class="char-sub">浮空追猎中</div>
           </div>
-          <img class="hud-avatar columbina-avatar" src="assets/columbina_avatar.png?v=5.3" alt="哥伦比娅" />
+          <img class="hud-avatar columbina-avatar" src="assets/columbina_avatar.png?v=5.3.1" alt="哥伦比娅" />
         </div>
         <div class="distance-row">
           <span>追击距离</span>
@@ -192,11 +192,19 @@
       </nav>
       <header class="wh-top">
         <div class="wh-person"><img alt="桑多涅"><div><span class="wh-name">桑多涅</span><strong></strong></div></div>
-        <div class="wh-center" aria-live="polite"><b id="wh-turn"></b><div id="wh-line"></div></div>
+        <div class="wh-center" aria-live="polite"><b id="wh-turn"></b><div id="wh-line"><b id="wh-speaker"></b><span id="wh-text"></span></div></div>
         <div class="wh-person"><img alt="哥伦比娅"><div>哥伦比娅 <small id="wh-count"></small><strong></strong></div></div>
       </header>
       <div id="wh-stage" aria-label="点击鲸嘴中的牙齿"></div>
-      <button id="wh-tab" aria-controls="wh-tray" aria-expanded="false">茶盘 <b></b><kbd>Tab</kbd></button>
+      <button id="wh-tab" aria-controls="wh-tray" aria-expanded="false" aria-label="下午茶盘" title="下午茶盘 (Tab / I)">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 26V17a11 11 0 0 1 7-10.25M20 6.75A11 11 0 0 1 27 17v9M16 10v7"/>
+          <path stroke-width="1.2" d="M10 7 7 4l4 .5L12 2l2.5 2L16 .9 17.5 4 20 2l1 2.5 4-.5-3 3"/>
+          <path d="M16 11Q11 9 11 5q5 0 3 3m2 3q5-2 5-6-5 0-3 3M14 5l2-2 2 2M5 15l2 3-2 3-2-3zM27 15l2 3-2 3-2-3z"/>
+          <path d="M9 17q7 2 14 0M4 27q12 4 24 0M10 15q1.5-4 3 0m6 0q1.5-4 3 0M8 25q1.5-5 3 0m3.5 0q1.5-5 3 0m3.5 0q1.5-5 3 0"/>
+        </svg>
+        <b></b><kbd>Tab</kbd>
+      </button>
       <aside id="wh-tray" aria-label="下午茶盘" inert>
         <div class="wh-gilt">✧　枫丹茶歇　✧</div>
         <div id="wh-hand"></div>
@@ -204,7 +212,7 @@
       </aside>
       <aside id="wh-serving" aria-live="polite" hidden>
         <div class="wh-portrait">
-          <img src="assets/card_bread.png?v=5.3" alt="">
+          <img src="assets/card_bread.png?v=5.3.1" alt="">
           <img class="wh-dish" alt="">
         </div>
         <div class="wh-effect"><b></b><span></span></div>
@@ -220,14 +228,14 @@
             <path d="M15 12l3 1-3 1M22 17q6 0 2 5l-4-2"/>
           </svg>
         </button>
-        <button id="garden-open" title="沿用当前视角。拖动空白处环视，双击回正，滚轮缩放">观赏庭院</button>
+        <button id="garden-open" title="沿用当前视角。拖动空白处环视，中键拖动平移，双击回正，滚轮缩放">观赏庭院</button>
         <select id="garden-quality" aria-label="画质">
           <option value="auto">自动画质</option><option value="0">流畅</option><option value="1">均衡</option>
           <option value="2">精致</option><option value="3">极致</option>
         </select>
       </nav>
       <header class="title-hero">
-        <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v5.3 银月之庭 · 幻境重塑</span></div>
+        <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v5.3.1 银月之庭 · 幻境重塑</span></div>
         <h1 class="game-title">银月之庭 · 3D 追逐战</h1>
         <div class="title-ornament" aria-hidden="true">
           <span class="orn-line left"></span>
@@ -239,9 +247,9 @@
       <div class="title-dock">
         <div class="dock-head">
           <div class="duo-chips">
-            <span class="duo-chip"><img src="assets/sandrone_avatar.png?v=5.3" alt="桑多涅" /> 桑多涅（奔跑动画）</span>
+            <span class="duo-chip"><img src="assets/sandrone_avatar.png?v=5.3.1" alt="桑多涅" /> 桑多涅（奔跑动画）</span>
             <span class="vs-text">VS</span>
-            <span class="duo-chip boss"><img src="assets/columbina_avatar.png?v=5.3" alt="哥伦比娅" /> 哥伦比娅（睁眼悬浮）</span>
+            <span class="duo-chip boss"><img src="assets/columbina_avatar.png?v=5.3.1" alt="哥伦比娅" /> 哥伦比娅（睁眼悬浮）</span>
           </div>
         </div>
 
@@ -439,7 +447,7 @@
     <div id="screen-gameover" class="overlay-screen hidden">
       <div class="modal-card gameover-card">
         <div class="gameover-avatars">
-          <img id="go-sticker" class="go-sticker" src="assets/gameover_caught.png?v=5.3" alt="被哥伦比娅追上了" />
+          <img id="go-sticker" class="go-sticker" src="assets/gameover_caught.png?v=5.3.1" alt="被哥伦比娅追上了" />
         </div>
         <div class="title-eyebrow">CAUGHT BY THE DAMSELETTE</div>
         <h2 class="modal-heading">被哥伦比娅追上了！</h2>
@@ -472,7 +480,7 @@
     </div>
   </div>
 
-  <div id="version-watermark" class="version-watermark" aria-hidden="true">v5.3</div>
+  <div id="version-watermark" class="version-watermark" aria-hidden="true">v5.3.1</div>
 
   <!-- 离线 Three.js r147 + MMDLoader + MMDToonShader + OutlineEffect -->
   <script src="js/vendor/three.min.js"></script>
@@ -481,11 +489,11 @@
   <script src="js/vendor/MMDLoader.js"></script>
   <script src="js/vendor/OutlineEffect.js"></script>
   <!-- 游戏核心脚本 -->
-  <script src="js/audio.js?v=5.3"></script>
-  <script src="js/garden.js?v=5.3"></script>
-  <script src="js/tea.js?v=5.3"></script>
-  <script src="js/renderer3d.js?v=5.3"></script>
-  <script src="js/whale.js?v=5.3"></script>
-  <script src="js/game.js?v=5.3"></script>
+  <script src="js/audio.js?v=5.3.1"></script>
+  <script src="js/garden.js?v=5.3.1"></script>
+  <script src="js/tea.js?v=5.3.1"></script>
+  <script src="js/renderer3d.js?v=5.3.1"></script>
+  <script src="js/whale.js?v=5.3.1"></script>
+  <script src="js/game.js?v=5.3.1"></script>
 </body>
 </html>

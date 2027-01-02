@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.3.1》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《白鸽子和发条猫 v6.0》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -24,7 +24,7 @@
       targetHeight: 3.35,
       yOffset: 0.0,
       mode: 'run',
-      fallbackImg: 'assets/sandrone_standee.png?v=5.3.1',
+      fallbackImg: 'assets/sandrone_standee.png?v=6.0',
       ringColor: 0x7dd3fc,
       emissiveTint: 0x1e2436,
       emissiveIntensity: 0.22
@@ -35,7 +35,7 @@
       targetHeight: 3.45,
       yOffset: 0.62,
       mode: 'float',
-      fallbackImg: 'assets/columbina_avatar.png?v=5.3.1',
+      fallbackImg: 'assets/columbina_avatar.png?v=6.0',
       ringColor: 0xf06595,
       emissiveTint: 0x26162c,
       emissiveIntensity: 0.24
@@ -672,6 +672,27 @@
         }
         this.targetZoom = Math.max(0.42, Math.min(1.48, this.targetZoom + delta));
       }, { passive: true });
+    }
+
+    pickGarden(x,y) {
+      if (!this.tea?.root.visible) return null;
+      const bounds=this.canvas.getBoundingClientRect();
+      const ray=this.raycaster;
+      ray.setFromCamera({x:2*(x-bounds.left)/bounds.width-1,y:1-2*(y-bounds.top)/bounds.height},this.camera);
+      const targets=new Map();
+      const include=(group,id)=>group?.traverseVisible(obj=>{
+        if (obj.isMesh) targets.set(obj,id);
+      });
+      include(this.tea.table,'tea');
+      include(this.tea.whale,'whale');
+      for (const h of this.spiritMeshes.values()) include(h.bodyGroup,h);
+      for (const id of ['sandrone','columbina']) include(this.actors[id].root,id);
+      const hit=ray.intersectObjects([...targets.keys()],false).find(h=>h.object.material.visible!==false);
+      if (hit) return targets.get(hit.object);
+      // 茶架两层之间留有空隙，允许小屏点到托盘间的空处。
+      const center=this.tea.table.getWorldPosition(new THREE.Vector3());
+      center.y+=2.04;
+      return ray.ray.intersectsSphere(new THREE.Sphere(center,.39)) ? 'tea' : null;
     }
 
     panTitleCamera(view,dx,dy) {
@@ -2188,9 +2209,11 @@
       const mesh=actor?.pmxMesh;
       if (!mesh) return;
       const sand=actor===this.actors.sandrone;
-      if (actor.eyeMask) actor.eyeMask.visible = !title;
       const who=sand ? 'player' : 'columbina';
       const body=state[who], t=this.time+(sand ? 0 : 2.13);
+      if (actor.eyeMask) actor.eyeMask.visible = !title && (body.eyeMask ?? true);
+      const reaction=title ? Math.max(0,(actor.pokeUntil || 0)-this.time) : 0;
+      const nodBeat=Math.sin(reaction*Math.PI);
       if (!actor.motion) {
         const chains=[];
         for (const name of Object.keys(actor.bones)) {
@@ -2210,21 +2233,23 @@
       const key=sand && actor.bones.KeyB02_M;
       if (key?.axis) {
         key.bone.quaternion.copy(key.baseQuat);
-        if (title) key.bone.rotateOnAxis(key.axis,t*Math.PI/4);
+        const speed=body.dashActive || body.benchTimer>0 ? .75 : Math.hypot(body.vx||0,body.vy||0)>1 ? .5 : .25;
+        m.keyAngle=((m.keyAngle || 0)+dt*Math.PI*speed)%(2*Math.PI);
+        key.bone.rotateOnAxis(key.axis,m.keyAngle);
       }
       m.blinkIn-=dt;
       if (m.blinkIn<-.22) {
         m.repeat=!m.repeat && Math.random()<.14;
         m.blinkIn=m.repeat ? .12 : 2.4+Math.random()*2.8;
       }
-      const blink=m.blinkIn<0 ? Math.sin(-m.blinkIn*Math.PI/.22) : 0;
+      const blink=body.eyesClosed ? 1 : m.blinkIn<0 ? Math.sin(-m.blinkIn*Math.PI/.22) : 0;
       const hold=THREE.MathUtils.smoothstep(.5+.5*Math.sin(.68*t),.25,.75);
       const upset=!title && sand && (body.invulnTimer>.25 || body.spiritSlowTimer>0 || body.crystalSlowTimer>0);
       const focused=!title && sand && !upset && (body.benchTimer>0 || state.polarDomain);
       const stunned=!sand && body.stunTimer>0;
       const channeling=!title && !sand && !stunned && (body.channeling || state.ambushPortal);
       const talking=state.dialogBubbles?.some(b=>b.who===who && b.remaining>0);
-      const voice=talking ? .55 : title && !sand ? .34*Math.max(0,Math.sin(t*1.45))**2 : 0;
+      const voice=nodBeat>0 ? .6*nodBeat : talking ? .55 : title && !sand ? .34*Math.max(0,Math.sin(t*1.45))**2 : 0;
       const weights=mesh.morphTargetInfluences, dict=mesh.morphTargetDictionary;
       if (weights && dict) {
         const blend=1-Math.exp(-10*dt);
@@ -2233,7 +2258,7 @@
           if (i!==undefined) weights[i]+=(value-weights[i])*k;
         };
         morph('まばたき',blink,1);
-        morph('にこり',title ? (sand ? .65*hold : .78) : !sand && !stunned && !channeling ? .55 : 0);
+        morph('にこり',nodBeat>0 ? 1 : title ? (sand ? .65*hold : .78) : !sand && !stunned && !channeling ? .55 : 0);
         morph('口角上げ',title ? (sand ? .65*hold : .72) : !sand && !stunned && !channeling ? .55 : 0);
         morph('口角下げ',title && sand ? .45*(1-hold) : 0);
         morph('なごみ',(title && !sand ? .88*(1-hold) : channeling ? .85 : 0)*(1-blink),1);
@@ -2269,7 +2294,7 @@
       if (title) {
         m.glance=0;
         this.setBoneEuler(actor,'首',pitch*.4,yaw*.35,0);
-        this.setBoneEuler(actor,'頭',pitch*.6,yaw*.65,.052*Math.sin(t*1.18));
+        this.setBoneEuler(actor,'頭',pitch*.6+.16*nodBeat,yaw*.65,.052*Math.sin(t*1.18)+(sand ? -.17 : .17)*nodBeat);
       } else {
         // 把注视作为当前跑动/漂浮姿态的增量，避免四元数逐帧累积。
         const tracking=stunned || body.dashActive || body.channeling ? 0 : .10*Math.sin(delta);
@@ -3084,6 +3109,13 @@
           fillOp = 0.0;
         }
 
+        if (h.pokeUntil>this.time) {
+          const left=h.pokeUntil-this.time;
+          const wave=Math.sin(left*Math.PI)*Math.sin(left*6*Math.PI);
+          h.bodyGroup.rotation.z+=wave*.36;
+          h.bodyGroup.rotation.y+=wave*.46;
+          h.bodyGroup.position.y+=Math.abs(wave)*.18;
+        }
         h.figure.rotation.x = -0.61 - h.bodyGroup.rotation.x * 0.72;
         if (h.haloGroup) {
           h.haloGroup.rotation.z = Math.sin(t * 1.4 + phase) * 0.16;
@@ -3608,7 +3640,7 @@
           this.tmpVec3B.set(b3.x, 2.05, b3.z);
           const dist = Math.max(0.1, this.tmpVec3.distanceTo(this.tmpVec3B));
           const alpha = Math.max(0, b.life / b.maxLife);
-          const r = 0.18 * alpha + 0.05;
+          const r = b.aim ? .04 : 0.18 * alpha + 0.05;
           cyl.visible = true;
           cyl.position.copy(this.tmpVec3).lerp(this.tmpVec3B, 0.5);
           this.tmpVec3C.subVectors(this.tmpVec3B, this.tmpVec3).normalize();
@@ -4169,6 +4201,8 @@
         second.visible = party;
         this.tea.plates.visible = party;
         this.tea.service.visible = !party;
+        this.tea.showBirthday(this.birthday);
+        this.tea.whale.rotation.z=.06*Math.sin(this.time*2);
         second.position.set(-seatX,.2-hover,0);
       }
 
@@ -4237,7 +4271,8 @@
       const colActor = this.actors.columbina;
       if (colActor) {
         colActor.root.position.set(c3.x, party ? -.36-hover : title ? .54 : 0, c3.z);
-        const targetYaw = Math.atan2(p3.x - c3.x, p3.z - c3.z);
+        const targetYaw = state.perspective==='columbina' && Math.hypot(c.vx,c.vy)>1
+          ? Math.atan2(c.vx,c.vy) : Math.atan2(p3.x - c3.x, p3.z - c3.z);
         colActor.facingAngle = party ? 1.23 : title ? -.81 : leavingTitle || state.portalTrail?.age < 0.08 ? targetYaw : lerpAngle(colActor.facingAngle, targetYaw, 1 - Math.exp(-10 * dt));
         if (colActor.modelWrap) {
           colActor.modelWrap.rotation.y = colActor.facingAngle;
@@ -4360,6 +4395,11 @@
           this.camera.position.add(offset);
           this.camLook.add(offset);
         }
+        if (this.birthday) {
+          const cake=this.tea.cake;
+          const center=cake.getWorldPosition(this.tmpVec3);
+          cake.rotation.y=Math.atan2(this.camera.position.x-center.x,this.camera.position.z-center.z);
+        }
         const clip=this.sceneryClip;
         clip.normal.subVectors(this.camLook,this.camera.position).normalize();
         clip.constant=(party ? 6.5 : 4.9)-clip.normal.dot(this.camLook);
@@ -4368,10 +4408,11 @@
           this.orbitTarget=null;
           this.camera.clearViewOffset();
         }
+        const focus=state.perspective==='columbina' ? c3 : p3;
         const maxFocusX = ARENA_W * 0.5 - 6.0;
         const maxFocusZ = ARENA_H * 0.5 - 4.0;
-        const focusX = Math.max(-maxFocusX, Math.min(maxFocusX, p3.x * 0.82));
-        const focusZ = Math.max(-maxFocusZ, Math.min(maxFocusZ, p3.z * 0.82));
+        const focusX = Math.max(-maxFocusX, Math.min(maxFocusX, focus.x * 0.82));
+        const focusZ = Math.max(-maxFocusZ, Math.min(maxFocusZ, focus.z * 0.82));
         const camDamp = leavingTitle ? 1 : 1 - Math.exp(-13 * dt);
         this.tmpVec3.set(focusX, 0.9, focusZ);
         this.tmpVec3B.set(focusX, 23.5 * this.zoom, focusZ + 22.5 * this.zoom);

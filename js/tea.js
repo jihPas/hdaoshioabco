@@ -121,10 +121,12 @@ window.createGardenTea = function (THREE) {
     disk(service,cocoa,1.78,.083,.01,x);
     curve(service,gold,[[x,1.78,.08],[x,1.76,.137],[x,1.71,.074]],.008);
   }
+  const book=new THREE.Group();
+  service.add(book);
   for(const [y,h,m] of [[1.68,.02,cocoa],[1.72,.06,gold],[1.76,.02,cocoa]]) {
-    mesh(service,new THREE.BoxGeometry(.39,h,.29),m,.46,y,.48).rotation.y=.32;
+    mesh(book,new THREE.BoxGeometry(.39,h,.29),m,.46,y,.48).rotation.y=.32;
   }
-  jewel(service,gold,.46,1.773,.48,.105,.012);
+  jewel(book,gold,.46,1.773,.48,.105,.012);
   // 「茶会多重奏」：拱形提梁、红珐琅金边托盘、柠檬挞与奶油莓果挞。
   const pastry = material(0xce8939);
   const lemon = material(0xf49b08);
@@ -311,9 +313,120 @@ window.createGardenTea = function (THREE) {
   batch(table);
   batch(stool);
   batch(plates);
+  service.remove(book);
   batch(service);
+  service.add(book);
   table.add(plates,service);
   const second = stool.clone();
   root.add(table,stool,second);
-  return {root,table,stool,second,plates,service};
+  // 桌缘的霜鳍鲸和双层蛋糕分开合批，便于单独拾取、显隐。
+  const whale=new THREE.Group(), cake=new THREE.Group();
+  const plush=material(0x69ddd9,{roughness:1});
+  const belly=material(0xfff6e1,{roughness:1});
+  const finBlue=material(0x639ddc,{roughness:1});
+  const thread=material(0x19203a,{roughness:1});
+  const ice=material(0x92eaff,{emissive:0x115184});
+  function bead(group,mat,x,y,z,w,h,d) {
+    const part=mesh(group,new THREE.SphereGeometry(1,16,10),mat,x,y,z);
+    part.scale.set(w,h,d);
+    return part;
+  }
+  disk(whale,blue,.025,.23,.05);
+  ring(whale,.05,.225,.012);
+  // 上圆下扁的布偶轮廓，腹部与头部共用同一圈接缝。
+  const profile=[[0,.044],[.131,.044],[.175,.058],[.213,.086],[.236,.126],
+    [.245,.165],[.245,.208],[.236,.264],[.217,.318],[.184,.366],
+    [.142,.399],[.092,.421],[.045,.431],[0,.434]];
+  function panel(points,mat) {
+    const shape=new THREE.LatheGeometry(points.map(([r,y])=>new THREE.Vector2(r,y)),48);
+    shape.scale(1,1,1.04);
+    mesh(whale,shape,mat,0,0,0);
+  }
+  panel(profile.slice(0,6),belly);
+  panel(profile.slice(5),plush);
+
+  // 沿纬圈算出每针的深度，使侧看时眼睛和咬合线也紧贴曲面。
+  function stitch(points,width) {
+    const path=[];
+    for(let i=1;i<points.length;i++) {
+      const [ax,ay]=points[i-1], [bx,by]=points[i];
+      const steps=Math.ceil(Math.hypot(bx-ax,by-ay)/.012);
+      for(let j=i===1 ? 0 : 1;j<=steps;j++) {
+        const x=ax+(bx-ax)*j/steps, y=ay+(by-ay)*j/steps;
+        const k=profile.findIndex(p=>p[1]>=y);
+        const [r0,y0]=profile[k-1], [r1,y1]=profile[k];
+        const r=r0+(r1-r0)*(y-y0)/(y1-y0);
+        path.push(new THREE.Vector3(x,y,1.04*Math.sqrt(r*r-x*x)));
+      }
+    }
+    const curve=new THREE.CatmullRomCurve3(path);
+    mesh(whale,new THREE.TubeGeometry(curve,path.length*2,width,8,false),thread,0,0,0);
+    for(const p of [path[0],path[path.length-1]]) bead(whale,thread,p.x,p.y,p.z,width,width,width);
+  }
+  // 鳍根饱满，向鳍尖收窄并回弯。
+  function fin(x,y,z,length,w,d,tilt,bend,sweep) {
+    const g=new THREE.SphereGeometry(1,20,16);
+    const pos=g.attributes.position;
+    for(let i=0;i<pos.count;i++) {
+      const t=(pos.getY(i)+1)/2, taper=1.36-.84*t;
+      pos.setXYZ(i,pos.getX(i)*w*taper+bend*t*t,t*length,pos.getZ(i)*d*taper-sweep*t*t);
+    }
+    g.computeVertexNormals();
+    mesh(whale,g,finBlue,x,y,z).rotation.z=tilt;
+  }
+  fin(-.024,.39,-.044,.161,.052,.068,-.19,.076,.082);
+  for(const sign of [-1,1]) {
+    fin(sign*.137,.35,-.023,.111,.026,.041,-sign*.51,sign*.014,.038);
+    fin(sign*.193,.127,.008,.194,.044,.074,-sign*1.19,-sign*.042,.055);
+    stitch([[sign*.157,.293],[sign*.111,.252],[sign*.16,.238]],.011);
+  }
+  const teeth=[[.106,.163],[.132,.193],[.155,.169],[.177,.199],[.193,.184]];
+  stitch([...teeth.map(([x,y])=>[-x,y]).reverse(),[0,.147],...teeth],.007);
+  batch(whale);
+  whale.position.set(-.53,1.67,.72);
+  whale.rotation.y=.13;
+  table.add(whale);
+
+  disk(cake,china,.02,.317,.04);
+  ring(cake,.042,.31,.011);
+  for(const [y,r] of [[.14,.265],[.335,.183]]) {
+    disk(cake,china,y,r,.19);
+    disk(cake,ice,y-.023,r+.002,.033);
+    ring(cake,y-.066,r,.007);
+    for(let i=0;i<16;i++) {
+      const a=i*pi/8;
+      bead(cake,china,Math.cos(a)*r,y+.078,Math.sin(a)*r,.036,.032,.036);
+    }
+  }
+  for(const a of [0,2.1,4.2]) {
+    const x=.147*Math.sin(a),z=.147*Math.cos(a);
+    for(let j=0;j<5;j++) {
+      const b=j*pi*.4;
+      bead(cake,ice,x+.042*Math.sin(b),.45,z+.042*Math.cos(b),.026,.02,.049).rotation.y=b;
+    }
+    bead(cake,gem,x,.468,z,.024,.024,.024);
+  }
+  // 中央奶油托住插牌，让底边高过前排花心。
+  bead(cake,china,0,.431,0,.096,.071,.072);
+  batch(cake);
+  const portraits=new Map();
+  const topper=mesh(cake,new THREE.PlaneGeometry(.24,.24),new THREE.MeshBasicMaterial({
+    transparent:true,alphaTest:.08,side:THREE.DoubleSide
+  }),0,.615,0);
+  topper.material.userData.outlineParameters={visible:false};
+  function showBirthday(day) {
+    cake.visible=!!day;
+    book.visible=!day;
+    if (!day) return;
+    if (!portraits.has(day)) {
+      const name=day===13 ? 'sandrone' : 'columbina';
+      const map=new THREE.TextureLoader().load('assets/bday_'+name+'.png?v=6.0');
+      map.encoding=THREE.sRGBEncoding;
+      portraits.set(day,map);
+    }
+    topper.material.map=portraits.get(day);
+  }
+  cake.position.set(.44,1.67,.675);
+  table.add(cake);
+  return {root,table,stool,second,plates,service,book,whale,cake,showBirthday};
 };

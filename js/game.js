@@ -1,5 +1,5 @@
 /**
- * 《发条与银月之庭 v5.3.1》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《白鸽子和发条猫 v6.0》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与月雷、月见草露、月笼谐奏。
@@ -42,7 +42,7 @@
       modelKey: 'sandrone',
       name: '桑多涅',
       title: '「木偶」· 奇械师',
-      avatar: 'assets/sandrone_avatar.png?v=5.3.1',
+      avatar: 'assets/sandrone_avatar.png?v=6.0',
       enabled: true,
       speedMult: 1.0,
       dashCooldown: 2.2,
@@ -67,48 +67,48 @@
   const BENCH_SPAWN_INTERVAL = 22.0; // 或每存活 22 秒刷新 1 次
   const DIALOGUE_POOLS = {
     sandroneStart: [
-      '不可理喻！！你到底懂不懂什么叫社交距离和隐私感啊？！',
+      '不可理喻！！到底懂不懂什么叫社交距离和隐私感啊？！',
       '今天是我的私人下午茶时间——别莫名其妙就跟在身后啊！',
-      '哥·伦·比·娅！你再毫无顾忌地飘过来，下次可真不给你留茶点了！'
+      '哥·伦·比·娅！再毫无顾忌地飘过来，下次可真不给哥伦比娅留茶点了！'
     ],
     sandroneHit: [
       '离我远点！别一被说两句就露出那种委屈表情啊！',
       '法洁欧，快挡住她！',
-      '啧……怎么又发出那种呜咽声？这不真显得我在欺负你了吗？！'
+      '啧……怎么又发出那种呜咽声？这不真显得我在欺负哥伦比娅了吗？！'
     ],
     sandroneDomain: [
       '极星辉域展开——给我乖乖站在圈外反省三秒！',
-      '先在外面待着！……不许露出那种快哭了的表情，搞得像我欺负你一样！'
+      '先在外面待着！……不许露出那种快哭了的表情，搞得像我欺负哥伦比娅一样！'
     ],
     sandroneBench: [
       '不是「飞天小板凳」！是茶会用战术突击悬浮机关……别歪着头盯我！',
       '茶会用战术突击悬浮机关，符合淑女气度的移动工具！'
     ],
     sandroneSpiritBump: [
-      '别往我裙角上蹭啊！你们几个怎么跟她一个德行，全是软绵绵缠人的家伙！',
+      '别往我裙角上蹭啊！这几个小家伙怎么跟她一个德行，全是软绵绵缠人的家伙！',
       '好了好了别围着转了……真是的，连月灵都学会装可怜拦路了是吧？',
-      '你们怎么也跟她一样，完全不懂什么叫社交距离啊？！'
+      '月灵怎么也跟她一样，完全不懂什么叫社交距离啊？！'
     ],
     columbinaPortal: [
       '桑多涅、桑多涅，等等我呀。',
-      '这边比较近。走这里的话，应该不会让你等太久。',
+      '这边比较近。走这里的话，应该不会让桑多涅等太久。',
       '一直躲着我，桑多涅……停下来靠一会儿，好不好？',
-      '再等一下嘛……我只是想离你近一点，唱歌给你听。'
+      '再等一下嘛……我只是想离桑多涅近一点，唱歌给桑多涅听。'
     ],
     columbinaInterference: [
-      '呜……你跑得好快，我有点追不上了……可以停一下吗？',
-      '你好像有点累了……那我帮你把步子放慢一点吧。',
-      '稍微慢一点，好不好？我还有新的旋律想唱给你听……'
+      '呜……桑多涅跑得好快，我有点追不上了……可以停一下吗？',
+      '桑多涅好像有点累了……那我来把步子放慢一点吧。',
+      '稍微慢一点，好不好？我还有新的旋律想唱给桑多涅听……'
     ],
     columbinaStun: [
       '呜……好晕……',
       '桑多涅……为什么要躲着我……',
-      '咦……？桑多涅，你在生我的气吗……',
-      '唔……眼睛睁不开了……你真的不想让我靠近吗？'
+      '咦……？桑多涅，在生我的气吗……',
+      '唔……眼睛睁不开了……真的不想让我靠近吗？'
     ],
     gameOver: [
       '“追到了。……果然，待在桑多涅身边才最让人安心。”',
-      '“嗯，你终于停下来了。别生气嘛……我会当个好孩子的。”',
+      '“嗯，桑多涅终于停下来了。别生气嘛……我会当个好孩子的。”',
       '“抓到了。听完这首歌，下次再一起去吃东西吧，桑多涅。”'
     ]
   };
@@ -128,19 +128,19 @@
 
   const DIFFICULTIES = {
     easy: {
-      id: 'easy', name: '简单', fullName: '简单 · 月下漫步',
+      id: 'easy', name: '简单', tag: '月下漫步', colTag: '月下漫步', fullName: '简单 · 月下漫步',
       playerSpeed: 295, pursuerBaseSpeed: 160, pursuerMaxSpeed: 196,
       speedRampPerSec: 0.4, leadPrediction: 0.0,
       enablePortals: false, enableInterference: false
     },
     normal: {
-      id: 'normal', name: '普通', fullName: '普通 · 羽翼渐近',
+      id: 'normal', name: '普通', tag: '月灵凑热闹', colTag: '月光笼罩', fullName: '普通 · 月灵凑热闹',
       playerSpeed: 295, pursuerBaseSpeed: 250, pursuerMaxSpeed: 288,
       speedRampPerSec: 0.48, leadPrediction: 0.60,
       enablePortals: false, enableInterference: false
     },
     lunartriad: {
-      id: 'lunartriad', name: '三月重临', fullName: '三月重临 · 空月劫罚',
+      id: 'lunartriad', name: '三月重临', tag: '全力捉迷藏', colTag: '全力捉迷藏', fullName: '三月重临 · 全力捉迷藏',
       playerSpeed: 302, pursuerBaseSpeed: 252, pursuerMaxSpeed: 292,
       speedRampPerSec: 0.5, leadPrediction: 0.85,
       enablePortals: true, enableInterference: true,
@@ -174,14 +174,14 @@
   };
 
   const AVATAR_ASSETS = {
-    sandroneNormal: 'assets/sandrone_avatar.png?v=5.3.1',
-    sandroneIdea: 'assets/sandrone_idea.png?v=5.3.1',
-    sandroneAngry: 'assets/sandrone_angry.png?v=5.3.1',
-    colNormal: 'assets/columbina_avatar.png?v=5.3.1',
-    colSing: 'assets/columbina_sing.png?v=5.3.1',
-    colBonk: 'assets/columbina_bonk.png?v=5.3.1',
-    goCaught: 'assets/gameover_caught.png?v=5.3.1',
-    goPoke: 'assets/gameover_poke.png?v=5.3.1'
+    sandroneNormal: 'assets/sandrone_avatar.png?v=6.0',
+    sandroneIdea: 'assets/sandrone_idea.png?v=6.0',
+    sandroneAngry: 'assets/sandrone_angry.png?v=6.0',
+    colNormal: 'assets/columbina_avatar.png?v=6.0',
+    colSing: 'assets/columbina_sing.png?v=6.0',
+    colBonk: 'assets/columbina_bonk.png?v=6.0',
+    goCaught: 'assets/gameover_caught.png?v=6.0',
+    goPoke: 'assets/gameover_poke.png?v=6.0'
   };
 
   function savePosition(actor) {
@@ -855,7 +855,125 @@
       if (!show) this.resetJoystick();
     }
 
+    gardenLine(text) {
+      const line=document.getElementById('garden-line');
+      clearTimeout(this.lineTimer);
+      line.hidden=!text;
+      line.textContent=text;
+      if (text) {
+        line.getAnimations().forEach(a=>a.cancel());
+        line.animate([{opacity:0,offset:0},{opacity:1,offset:.08},{opacity:1,offset:.84},{opacity:0}],3000);
+        this.lineTimer=setTimeout(()=>line.hidden=true,3000);
+      }
+    }
+
+    getDifficultyFullName(cfg, col = this.perspective === 'columbina') {
+      return `${cfg.name} · ${col ? (cfg.colTag || cfg.tag) : cfg.tag}`;
+    }
+
+    bindTitleMenu() {
+      const el=id=>document.getElementById(id);
+      const cards=[...document.querySelectorAll('#difficulty-grid .diff-card')];
+      const sides=document.querySelectorAll('[data-side]');
+      const toggle=el('view-switch');
+      const tags=[
+        ['月下漫步','月下漫步'],
+        ['月灵凑热闹','月光笼罩'],
+        ['全力捉迷藏','全力捉迷藏']
+      ];
+      const descriptions=[
+        ['桑多涅在庭院里悠闲溜步，顺便甩开粘人的哥伦比娅','哥伦比娅限时追上桑多涅，留她一起喝茶'],
+        ['月灵也跟着起哄，桑多涅展开辉域和她们周旋','哥伦比娅喊来月灵帮忙围堵，不让桑多涅溜走'],
+        ['哥伦比娅开起月之门认真玩了，桑多涅全力闪转腾挪','哥伦比娅借月之门抄近路，拉上三月反应把桑多涅留下来']
+      ];
+      cards.forEach(card=>{
+        const note=document.createElement('div');
+        note.className='diff-record fastest';
+        card.append(note);
+      });
+      const choose=side=>{
+        this.perspective=side;
+        const col=side==='columbina';
+        toggle.setAttribute('aria-checked',String(col));
+        for (const b of sides) b.setAttribute('aria-pressed',String(b.dataset.side===side));
+        cards.forEach((card,i)=>{
+          card.querySelector('.diff-tag').textContent=tags[i][Number(col)];
+          card.querySelector('.diff-desc').textContent=descriptions[i][Number(col)];
+          card.querySelector('.diff-record').hidden=col;
+          card.querySelector('.fastest').hidden=!col;
+        });
+        this.dom.btnStart.textContent=col ? '哥伦比娅 · 留住桑多涅' : '桑多涅 · 才不留下来';
+        this.dom.screenTitle.querySelector('.controls-inline').innerHTML=col
+          ? '<kbd>WASD</kbd>/拖拽 移动 · <kbd>Space</kbd> 月步轻掠 · <kbd>E</kbd> 月曜邀约'
+          : '<kbd>WASD</kbd>/拖拽 移动 · <kbd>Space</kbd> 冲刺 · <kbd>E</kbd> 极星辉域 · <strong>滚轮缩放视角</strong>';
+        this.refreshRecordsUI();
+        this.refreshConfigModalUI();
+        this.gardenLine('');
+      };
+      sides.forEach(b=>b.onclick=()=>choose(b.dataset.side));
+      toggle.onclick=()=>choose(this.perspective==='sandrone' ? 'columbina' : 'sandrone');
+      choose('sandrone');
+
+      const games=[
+        ['银月托球对决','桑多涅蓄力快扣，召来小板凳救球。','哥伦比娅悬浮拦网，用月之门改变球路。'],
+        ['祈月八音盒 · 双人合奏','桑多涅校准发条，跟着哼唱合拍。','哥伦比娅轻哼旋律，与八音盒合奏。'],
+        ['月门猜猜看 · 银月捉迷藏','桑多涅从月灵的掩护中找出哥伦比娅。','哥伦比娅穿梭月门，和月灵一起藏好。'],
+        ['枫丹茶点接接乐','桑多涅接住点心，避开扳手和怪味苦茶。','哥伦比娅点单，和桑多涅搭配午茶。']
+      ];
+      el('arcade-open').onclick=()=>{
+        const col=this.perspective==='columbina';
+        el('arcade-heading').textContent=(col ? '哥伦比娅' : '桑多涅')+' · 规划中';
+        el('arcade-list').replaceChildren(...games.map(game=>{
+          const row=document.createElement('section'), name=document.createElement('strong');
+          name.textContent=game[0];
+          row.append(name,game[col ? 2 : 1]);
+          return row;
+        }));
+        el('arcade').showModal();
+      };
+      const today=new Date(), day=today.getDate();
+      const birthday=today.getMonth()===0 && (day===13 || day===14) ? day : 0;
+      const button=el('birthday');
+      const celebrate=date=>{
+        this.renderer.birthday=date;
+        button.hidden=false;
+        button.setAttribute('aria-pressed',String(!!date));
+        button.title=date===13 ? '切换到哥伦比娅的生日' : date===14 ? '关闭生贺茶会' : '预览生贺茶会';
+        button.setAttribute('aria-label',button.title);
+        this.gardenLine(date ? (date===13 ? '1.13　桑多涅' : '1.14　哥伦比娅')+' · 生日快乐！' : '');
+      };
+      if (birthday) celebrate(birthday);
+      button.onclick=()=>celebrate(this.renderer.birthday===13 ? 14 : this.renderer.birthday===14 ? 0 : 13);
+      this.previewBirthday=()=>celebrate(this.renderer.birthday===13 ? 14 : 13);
+    }
+
+    pokeGarden(hit) {
+      const r=this.renderer;
+      if (!hit) return;
+      if (hit==='whale') {
+        if (r.gardenView) document.getElementById('garden-close').click();
+        document.getElementById('whale-open').click();
+        return;
+      }
+      if (hit.bodyGroup) {
+        hit.pokeUntil=r.time+1;
+        this.gardenLine('');
+        return;
+      }
+      const col=hit==='columbina';
+      const lines={
+        13:['桑多涅：……一起许个愿吧。只许这一次。','哥伦比娅：生日快乐，桑多涅。今天这首歌，只唱给寿星听。'],
+        14:['桑多涅：生日快乐，哥伦比娅。先闭眼，惊喜在茶桌上。','哥伦比娅：连银月花也是桑多涅亲手做的吗？']
+      };
+      const everyday=['桑多涅：轻点，茶都快洒了。……坐下一起喝吧。','哥伦比娅：嘘，听听这段新旋律，好不好？'];
+      const actor=col ? r.actors.columbina : r.actors.sandrone;
+      actor.pokeUntil=r.time+1;
+      this.gardenLine(hit==='tea' ? '桑多涅：茶还热着，点心也有哥伦比娅的一份。' :
+        (lines[r.birthday] || everyday)[Number(col)]);
+    }
+
     bindGardenControls() {
+      this.bindTitleMenu();
       const view = document.getElementById('garden-view');
       const renderer = this.renderer;
       renderer.menuView = {yaw:0, angle:.07, zoom:renderer.zoom};
@@ -887,7 +1005,7 @@
       }
       // 仅在实际背景上捕获指针，保留菜单与画质选择的原生交互。
       for (const surface of [renderer.canvas, view]) {
-        let x,y,drag,panning;
+        let x,y,drag,panning,tap;
         const current = () => surface === view ? renderer.gardenView : renderer.menuView;
         surface.addEventListener('pointerdown', e => {
           if (this.mode !== 'title' || e.target !== surface || !e.isPrimary || !current()) return;
@@ -895,9 +1013,20 @@
           if (e.button !== 0 && !middle) return;
           if (middle) e.preventDefault();
           panning=middle;
+          clearTimeout(this.pokeTimer);
+          tap=middle ? null : {x:e.clientX,y:e.clientY,time:e.timeStamp};
           surface.setPointerCapture(e.pointerId);
           drag=e.pointerId;
           x=e.clientX; y=e.clientY;
+        });
+        surface.addEventListener('pointerup', e=>{
+          if (e.pointerId!==drag || !tap || e.timeStamp-tap.time>350 ||
+              Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>5 || this.mode!=='title') return;
+          const v=current(), hit=renderer.pickGarden(e.clientX,e.clientY);
+          if (!hit) return;
+          this.pokeTimer=setTimeout(()=>{
+            if (this.mode==='title' && current()===v && !this.configOpen) this.pokeGarden(hit);
+          },280);
         });
         surface.addEventListener('lostpointercapture', e => {
           if (drag === e.pointerId) drag=null;
@@ -905,6 +1034,10 @@
         surface.addEventListener('pointermove', e => {
           const v=current();
           if (drag !== e.pointerId || this.mode !== 'title' || !v) return;
+          if (tap) {
+            if (Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=5) return;
+            tap=null;
+          }
           const dx=e.clientX-x, dy=e.clientY-y;
           if (panning) {
             if (!(e.buttons & 4)) { drag=null; return; }
@@ -918,6 +1051,7 @@
         surface.addEventListener('dblclick', e => {
           const v=current();
           if (this.mode !== 'title' || e.target !== surface || !v) return;
+          clearTimeout(this.pokeTimer);
           resetView(v);
         });
       }
@@ -949,6 +1083,16 @@
     }
 
     handleKeyDown(e) {
+      if (this.mode!=='title' || this.renderer.gardenView || this.configOpen || this.layoutEditing ||
+          e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]')) {
+        this.birthdayCode='';
+      } else if (!e.repeat) {
+        this.birthdayCode=/^[134]$/.test(e.key) ? ((this.birthdayCode || '')+e.key).slice(-4) : '';
+        if (this.birthdayCode==='1314') {
+          this.birthdayCode='';
+          this.previewBirthday();
+        }
+      }
       if (this.mode === 'whale' && e.code !== 'KeyM') {
         if (e.code === 'Tab') e.preventDefault();
         if (!e.repeat) this.whale.key(e);
@@ -1031,7 +1175,7 @@
       this.lunarBlessing = blessingChecked;
 
       if (this.dom.configDiffBadge) {
-        this.dom.configDiffBadge.textContent = cfg.fullName;
+        this.dom.configDiffBadge.textContent = this.getDifficultyFullName(cfg);
         this.dom.configDiffBadge.className = 'diff-tag ' + (isTriad ? 'triad-tag' : this.selectedDifficulty === 'normal' ? 'normal-tag' : 'easy-tag');
       }
       if (this.dom.configMechSpeed) {
@@ -1061,6 +1205,14 @@
         this.dom.modifierBlessingDesc.textContent = isTriad
           ? '引力干涉冷却缩短 16%，且哥伦比娅追击移速提高 7%。'
           : '仅在「三月重临」难度下生效（已勾选后切换难度即可启用）。';
+      }
+      if (this.perspective==='columbina') {
+        this.dom.configMechSpeed.textContent='月步轻掠 · 2.4 秒冷却';
+        this.dom.configMechPortal.textContent=isTriad ? '月步架门 · 6.5 秒冷却' : '未启用';
+        this.dom.configMechInterference.textContent=isTriad ? '努昂诺塔 · 三月反应轮换' :
+          this.selectedDifficulty==='normal' ? '月灵与月结晶' : '普通月灵';
+        this.dom.configMechRoster.textContent='哥伦比娅 · 60 秒内留住桑多涅';
+        if (isTriad) this.dom.modifierBlessingDesc.textContent='月曜邀约冷却缩短 16%，哥伦比娅移速提高 7%。';
       }
       if (this.dom.configActiveBadge) {
         const activeCount = (hardcoreOn ? 1 : 0) + (isTriad && blessingChecked ? 1 : 0);
@@ -1122,15 +1274,29 @@
     }
 
     refreshRecordsUI() {
+      document.querySelectorAll('.fastest').forEach(note=>{
+        const best=this.records.columbina?.[note.parentElement.dataset.diff]?.bestTime;
+        note.textContent='最快：'+(best ? this.formatTime(best) : '--:--.-');
+      });
       this.dom.recEasy.textContent = this.formatTime(this.records.easy?.bestTime || 0);
       this.dom.recNormal.textContent = this.formatTime(this.records.normal?.bestTime || 0);
       this.dom.recTriad.textContent = this.formatTime(this.records.lunartriad?.bestTime || 0);
     }
 
     initPreviewState() {
+      const titleScene=Math.random()<.5 ? 'moonbed' : 'teaparty';
+      const party=titleScene==='teaparty';
+      // 标题月灵在桌边短距离巡游，坐标单位与对局一致。
+      const previewSpirit=(kind,side,phase)=>{
+        const anchorX=1080+side*(party ? 105 : 138);
+        const anchorY=648-(party ? 261 : 477);
+        return {_id:this.nextSpiritId++,kind,phase,anchorX,anchorY,x:anchorX,y:anchorY,
+          vx:0,vy:0,patrolRadius:14,patrolAngle:phase,patrolSpeed:1.2,orbitDir:side,
+          state:'patrol',idleTimer:0,detectRadius:90};
+      };
       if (this.renderer.menuView) Object.assign(this.renderer.menuView,{yaw:0,angle:.07,pan:null});
       this.state = {
-        titleScene: Math.random() < .5 ? 'moonbed' : 'teaparty',
+        titleScene,
         difficulty: this.selectedDifficulty,
         obstacles: this.obstacles,
         timeElapsed: 0,
@@ -1150,22 +1316,7 @@
         },
         polarDomain: null,
         crystalTraps: [],
-        moonSpirits: [
-          {
-            _id: this.nextSpiritId++, kind: 'kuuhenki',
-            x: 770 + Math.cos(0.4) * 59, y: 560 + Math.sin(0.4) * 59, vx: 0, vy: 0, radius: 16,
-            detectRadius: 3.0 * PIXELS_PER_METER, moveSpeed: 182, slowFactor: 0.78, slowDuration: 2.5,
-            anchorX: 770, anchorY: 560, patrolRadius: 59, patrolAngle: 0.4, patrolSpeed: 1.85, orbitDir: 1,
-            state: 'patrol', idleTimer: 0, phase: 0.3
-          },
-          {
-            _id: this.nextSpiritId++, kind: 'luonnotar',
-            x: 1390 + Math.cos(2.2) * 71, y: 555 + Math.sin(2.2) * 71, vx: 0, vy: 0, radius: 20,
-            detectRadius: 3.6 * PIXELS_PER_METER, moveSpeed: 202, slowFactor: 0.70, slowDuration: 3.0,
-            anchorX: 1390, anchorY: 555, patrolRadius: 71, patrolAngle: 2.2, patrolSpeed: 1.65, orbitDir: -1,
-            state: 'patrol', idleTimer: 0, phase: 1.7
-          }
-        ],
+        moonSpirits: [previewSpirit('kuuhenki',-1,.3),previewSpirit('luonnotar',1,1.7)],
         beams: [],
         portalPair: null,
         ambushPortal: null,
@@ -1182,17 +1333,20 @@
     }
 
     startGame(diffId) {
+      this.gardenLine('');
       if (this.mode === 'whale') this.whale.leave();
       this.selectDifficulty(diffId);
       const cfg = DIFFICULTIES[diffId];
       const charCfg = this.getActiveCharacter();
       this.mode = 'playing';
-      const maxHp = this.hardcore ? 1 : charCfg.maxHp;
+      const chase=this.perspective==='columbina';
+      const maxHp=this.hardcore ? 1 : chase ? (diffId==='easy' ? 2 : 3) : charCfg.maxHp;
       const activeBlessing = Boolean(this.lunarBlessing && diffId === 'lunartriad');
       const spiritRule = SPIRIT_SUMMON_RULES[diffId] || SPIRIT_SUMMON_RULES.easy;
       this.buildPathGrid(21);
 
       this.state = {
+        perspective:this.perspective,
         difficulty: diffId,
         cfg,
         character: charCfg,
@@ -1214,6 +1368,8 @@
         },
         columbina: {
           x: 1600, y: 648, vx: 0, vy: 0, radius: 21, stunTimer: 0, channeling: false,
+          dashCooldown:0,dashTimer:0,gateCooldown:0,skillCooldown:0,reaction:0,
+          skillPeriod:({easy:6.5,normal:7,lunartriad:7.5})[diffId]*(activeBlessing ? .84 : 1),
           dirX: -1, dirY: 0, path: [], pathIndex: 0, pathRecalcTimer: 0,
           goalX: 560, goalY: 648, stuckTimer: 0, lastCheckX: 1600, lastCheckY: 648
         },
@@ -1248,8 +1404,8 @@
         pointerGuide: { active: false, x: 0, y: 0 }
       };
 
-      if (cfg.enableInterference) this.prepareNextInterference(true);
-      if (cfg.enablePortals) this.spawnPortalPair();
+      if (!chase && cfg.enableInterference) this.prepareNextInterference(true);
+      if (!chase && cfg.enablePortals) this.spawnPortalPair();
       this.spawnPickup('gear');
       this.spawnPickup('gear');
       this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneStart), 2.8);
@@ -1262,9 +1418,10 @@
       this.dom.btnPause.classList.remove('hidden');
       this.dom.debuffBanner.classList.add('hidden');
       this.dom.warningToast.classList.add('hidden');
-      this.dom.hudDifficulty.textContent = activeBlessing ? `${cfg.fullName} · 月华加护` : cfg.fullName;
+      const fullDiff = this.getDifficultyFullName(cfg, chase);
+      this.dom.hudDifficulty.textContent = activeBlessing ? `${fullDiff} · 月华加护` : fullDiff;
       this.dom.hudDifficulty.classList.toggle('triad', diffId === 'lunartriad');
-      this.dom.hudInterferenceBox.classList.toggle('hidden', !cfg.enableInterference);
+      this.dom.hudInterferenceBox.classList.toggle('hidden', chase || !cfg.enableInterference);
       this.dom.hudPortalStatus.classList.toggle('hidden', !cfg.enablePortals);
       this.clearHudProximity();
       this.hudProxTimer = 0;
@@ -1273,6 +1430,8 @@
 
       this.sound.resumeAudio();
       this.resetClock();
+      this.setupPerspectiveHUD(chase);
+      this.updateHUD();
       this.sound.startBGM(diffId);
     }
 
@@ -1291,6 +1450,7 @@
     }
 
     returnToTitle() {
+      this.gardenLine('');
       if (this.mode === 'whale') this.whale.leave();
       this.mode = 'title';
       this.sound.stopBGM();
@@ -1358,6 +1518,7 @@
         this.updateHUD();
       } else if (this.mode === 'title' && this.state && this.state.moonSpirits) {
         for (const sp of this.state.moonSpirits) {
+          if (this.renderer.spiritMeshes.get(sp._id)?.pokeUntil>this.renderer.time) continue;
           sp.patrolAngle += dt * (sp.patrolSpeed || 1.7) * (sp.orbitDir || 1);
           const nx = sp.anchorX + Math.cos(sp.patrolAngle) * (sp.patrolRadius || 59);
           const ny = sp.anchorY + Math.sin(sp.patrolAngle) * (sp.patrolRadius || 59);
@@ -1398,7 +1559,13 @@
     updatePlaying(dt) {
       const st = this.state;
       savePositions(st);
+      const chase=st.perspective==='columbina';
       st.timeElapsed += dt;
+      if (chase && st.timeElapsed>=60-1e-8) {
+        st.timeElapsed=60;
+        this.handleGameOver();
+        return;
+      }
       st.scoreAccumulator += dt * (st.difficulty === 'lunartriad' ? 28 : st.difficulty === 'normal' ? 18 : 12);
       if (st.scoreAccumulator >= 1) {
         const pts = Math.floor(st.scoreAccumulator);
@@ -1413,12 +1580,15 @@
       }
 
       this.updatePolarDomain(dt);
-      if (st.cfg.enableInterference) this.updateGravitationalInterference(dt);
+      if (!chase && st.cfg.enableInterference) this.updateGravitationalInterference(dt);
       this.updatePlayer(dt);
       this.updateCrystalTraps(dt);
       this.updateActiveDebuff(dt);
-      if (st.cfg.enablePortals) this.updatePortals(dt);
-      this.updateColumbina(dt);
+      if (chase) this.movePursuer(dt);
+      else {
+        if (st.cfg.enablePortals) this.updatePortals(dt);
+        this.updateColumbina(dt);
+      }
       this.updateMoonSpirits(dt);
       this.updatePickups(dt);
       this.checkPursuitCollision();
@@ -1426,6 +1596,11 @@
     }
 
     triggerMainSkill() {
+      if (this.state.perspective==='columbina') return this.invite();
+      this.castDomain();
+    }
+
+    castDomain() {
       const st = this.state;
       const p = st.player;
       const charCfg = st.character || this.getActiveCharacter();
@@ -1443,7 +1618,7 @@
       this.spawnBurst(p.x, p.y, '#7dd3fc', 26, 220);
       st.interferenceWaves.push({ x: p.x, y: p.y, r: 20, maxR: radiusPx + 40, speed: 680, color: '#38bdf8' });
       st.floatingTexts.push({ x: p.x, y: p.y - 30, text: `✦ ${charCfg.domainRadiusMeters}m ${charCfg.skillName}展开!`, color: '#bae6fd', size: 15, life: 1.35, maxLife: 1.35 });
-      this.pushBubble('player', this.pickLine(DIALOGUE_POOLS.sandroneDomain), 2.5);
+      this.pushBubble('player', st.perspective==='columbina' ? '法洁欧，快挡住她！' : this.pickLine(DIALOGUE_POOLS.sandroneDomain), 2.5);
     }
 
     updatePolarDomain(dt) {
@@ -1459,6 +1634,7 @@
     }
 
     triggerDash() {
+      if (this.state.perspective==='columbina') return this.moonStep();
       const st = this.state;
       const p = st.player;
       if (!p) return;
@@ -1506,15 +1682,7 @@
       }
 
       // 移植 test.html 爽快冲刺：优先按当前键盘/摇杆方向爆发，其次速度方向，最后面朝方向
-      let dirX = 0, dirY = 0;
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dirY -= 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dirY += 1;
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dirX -= 1;
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) dirX += 1;
-      if (dirX === 0 && dirY === 0 && this.joystick.active) {
-        dirX = this.joystick.jx;
-        dirY = this.joystick.jy;
-      }
+      let {ix:dirX,iy:dirY}=st.perspective==='columbina' ? p.escape : this.readMovement(p);
       const kLen = Math.hypot(dirX, dirY);
       if (kLen > 0.01) {
         dirX /= kLen;
@@ -1547,6 +1715,135 @@
       return true;
     }
 
+    moonStep() {
+      const st=this.state,c=st.columbina;
+      if (c.stunTimer>0 || c.dashCooldown>0) return;
+      this.sound.playSFX('dash');
+      const {ix,iy}=this.readMovement(c);
+      if (ix || iy) { c.dirX=ix; c.dirY=iy; }
+      c.dashTimer=.28;
+      c.dashCooldown=2.4;
+      this.spawnBurst(c.x,c.y,'#c4b5fd',12,155);
+      if (st.cfg.enablePortals && !c.gateCooldown) {
+        c.gateCooldown=6.5;
+        st.portalPair={
+          a:this.nudgeOutOfObstacles(c.x+88*c.dirX,c.y+88*c.dirY,28),
+          b:this.portalExit(this.escapeHeading(),175,1),
+          radius:28,cooldown:0,life:3
+        };
+      }
+    }
+
+    movePursuer(dt) {
+      const st=this.state,c=st.columbina;
+      for (const key of ['dashCooldown','skillCooldown','gateCooldown','stunTimer','glide']) {
+        c[key]=Math.max(0,(c[key]||0)-dt);
+      }
+      if (st.portalTrail && (st.portalTrail.age+=dt)>.36) st.portalTrail=null;
+      const gate=st.portalPair;
+      if (gate && (gate.life-=dt)<=0) st.portalPair=null;
+      if (c.stunTimer>0) { c.vx=c.vy=0; return; }
+      const {ix,iy}=this.readMovement(c);
+      const dash=c.dashTimer>0;
+      if (!dash && (ix || iy)) { c.dirX=ix; c.dirY=iy; }
+      const speed=st.cfg.playerSpeed*(st.difficulty==='easy' ? 1.19 : 1.1)*(st.lunarBlessing ? 1.07 : 1);
+      c.vx=speed*(dash ? c.dirX*1.85 : ix);
+      c.vy=speed*(dash ? c.dirY*1.85 : iy);
+      c.dashTimer=Math.max(0,c.dashTimer-dt);
+      c.x+=c.vx*dt; c.y+=c.vy*dt;
+      this.resolveArenaAndObstacles(c);
+      if (gate && gate.life>0 && Math.hypot(c.x-gate.a.x,c.y-gate.a.y)<=gate.radius) {
+        this.crossPortal(gate.b.x,gate.b.y);
+        c.dashTimer=0;
+        st.portalPair=null;
+      }
+    }
+
+    invite() {
+      const st=this.state,c=st.columbina,triad=st.difficulty==='lunartriad';
+      if (c.skillCooldown>0 || c.stunTimer>0) return;
+      c.skillCooldown=c.skillPeriod;
+      const active=st.moonSpirits.filter(sp=>sp.state!=='vanish');
+      const kind=triad ? 'luonnotar' : 'kuuhenki';
+      const cap=Math.max(1,SPIRIT_SUMMON_RULES[st.difficulty].maxCount);
+      if (active.length<cap && !(triad && st.moonSpirits.some(sp=>sp.kind===kind))) this.spawnMoonSpirit(kind);
+      if (triad) this.applyDebuff(['electro','bloom','crystal'][c.reaction++%3]);
+      else if (st.difficulty==='normal') this.applyDebuff('crystal');
+      this.pushBubble('columbina','桑多涅、桑多涅，等等我呀。',2);
+    }
+
+    // 每隔约 0.1 秒比较前方不同方向的落点，靠墙时给沿墙转向留空间。
+    evade(dt) {
+      const st=this.state,{player:p,columbina:c,lunarZone:z}=st;
+      const distance=Math.hypot(c.x-p.x,c.y-p.y);
+      if (!p.escape || (p.planTime-=dt)<=0) {
+        p.planTime=.1;
+        let best=-Infinity;
+        const old=p.escape;
+        for (let i=0;i<24;i++) {
+          const a=i*Math.PI/12,ix=Math.cos(a),iy=Math.sin(a);
+          const x=p.x+ix*156,y=p.y+iy*156;
+          const edge=Math.min(x,y,WORLD_W-x,WORLD_H-y);
+          let score=Math.min(670,Math.hypot(x-c.x,y-c.y))-Math.max(0,100-edge)*3;
+          if (old) score+=32*(ix*old.ix+iy*old.iy);
+          for (const sp of st.moonSpirits) {
+            if (sp.state==='patrol'||sp.state==='chase')
+              score-=Math.max(0,sp.detectRadius+75-Math.hypot(x-sp.x,y-sp.y));
+          }
+          for (const trap of st.crystalTraps)
+            score-=Math.max(0,trap.radius+40-Math.hypot(x-trap.x,y-trap.y))*.6;
+          if (z && !z.struck) score-=Math.max(0,z.meta.radius-Math.hypot(x-z.x,y-z.y))*.65;
+          for (const item of st.pickups) {
+            if (item.kind==='gear' && p.gearCharges>=3) continue;
+            const priority=item.kind==='bench' ? 1.6 : item.kind==='cleanse' && st.activeDebuff ? 1.3 : .85;
+            score+=priority*Math.max(0,480-Math.hypot(x-item.x,y-item.y));
+          }
+          if (score>best) { best=score; p.escape={ix,iy}; }
+        }
+      }
+      if (p.gearCharges>=3 && distance<400 && !st.polarDomain) this.castDomain();
+      const risk=z && !z.struck && z.meta.delay-z.age<.13 && Math.hypot(z.x-p.x,z.y-p.y)<z.meta.radius;
+      if (!p.dashCooldown && !p.dashActive && !c.stunTimer) {
+        if (p.inPolarDomain && distance<450) {
+          // 先锁定射线，稍后按实际站位结算。月步期间可以穿过光束。
+          p.dashCooldown=p.dashMaxCooldown;
+          this.sound.playSFX('laser_shoot');
+          st.beams.push({fromX:p.x,fromY:p.y,toX:c.x,toY:c.y,life:.65,maxLife:.65,aim:true});
+        } else if (!p.inPolarDomain && (risk || distance<134)) {
+          p.dashBufferTimer=.08;
+          this.tryConsumeDashBuffer();
+        }
+      }
+      return p.escape;
+    }
+
+    readMovement(p) {
+      const st=this.state;
+      let ix = 0, iy = 0;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iy -= 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iy += 1;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
+
+      if (ix === 0 && iy === 0 && this.joystick.active && (Math.abs(this.joystick.jx) > 0.01 || Math.abs(this.joystick.jy) > 0.01)) {
+        ix = this.joystick.jx;
+        iy = this.joystick.jy;
+        st.pointerGuide.active = false;
+      } else if (ix === 0 && iy === 0 && this.pointer.active) {
+        const dx = this.pointer.worldX - p.x, dy = this.pointer.worldY - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 10) { ix = dx / dist; iy = dy / dist; }
+        st.pointerGuide.active = true; st.pointerGuide.x = this.pointer.worldX; st.pointerGuide.y = this.pointer.worldY;
+      } else {
+        st.pointerGuide.active = false;
+      }
+
+      const len = Math.hypot(ix, iy);
+      if (len > 0) { ix /= len; iy /= len; }
+
+      return {ix,iy};
+    }
+
     updatePlayer(dt) {
       const st = this.state;
       const p = st.player;
@@ -1569,27 +1866,8 @@
       if (p.spiritImmuneTimer > 0) p.spiritImmuneTimer = p.spiritImmuneTimer <= dt + 1e-9 ? 0 : p.spiritImmuneTimer - dt;
       if (p.benchTimer > 0) p.benchTimer = Math.max(0, p.benchTimer - dt);
 
-      let ix = 0, iy = 0;
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iy -= 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iy += 1;
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
-
-      if (ix === 0 && iy === 0 && this.joystick.active && (Math.abs(this.joystick.jx) > 0.01 || Math.abs(this.joystick.jy) > 0.01)) {
-        ix = this.joystick.jx;
-        iy = this.joystick.jy;
-        st.pointerGuide.active = false;
-      } else if (ix === 0 && iy === 0 && this.pointer.active) {
-        const dx = this.pointer.worldX - p.x, dy = this.pointer.worldY - p.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 10) { ix = dx / dist; iy = dy / dist; }
-        st.pointerGuide.active = true; st.pointerGuide.x = this.pointer.worldX; st.pointerGuide.y = this.pointer.worldY;
-      } else {
-        st.pointerGuide.active = false;
-      }
-
-      const len = Math.hypot(ix, iy);
-      if (len > 0) { ix /= len; iy /= len; }
+      const {ix,iy}=st.perspective==='columbina' ? this.evade(dt) : this.readMovement(p);
+      const len=Math.hypot(ix,iy);
 
       const riding = p.benchTimer > 0;
       const charSpeedMult = (st.character || this.getActiveCharacter()).speedMult;
@@ -2232,7 +2510,8 @@
       b.classList.add(meta.themeClass);
       this.dom.debuffIcon.textContent = meta.icon;
       this.dom.debuffTitle.textContent = meta.title;
-      this.dom.debuffDesc.textContent = meta.desc;
+      this.dom.debuffDesc.textContent = st.perspective==='columbina' ?
+        {electro:'15m 月雷命中后减缓桑多涅的脚步',bloom:'13m 月露之印缠绕桑多涅',crystal:'三座半径 7m 的月笼封住去路'}[type] : meta.desc;
       this.dom.debuffRemain.textContent = `${meta.duration.toFixed(1)}s`;
       this.dom.debuffBar.style.width = '100%';
       this.dom.debuffBar.style.background = meta.barGradient;
@@ -2248,7 +2527,7 @@
       const margin = CRYSTAL_TRAP_RADIUS + spread + 24;
       const safe = CRYSTAL_TRAP_RADIUS + spread + 60;
       const clampCenter = (v, size) => Math.max(margin, Math.min(size - margin, v));
-      const direction = Math.random() * Math.PI * 2;
+      const direction = st.perspective==='columbina' ? this.escapeHeading() : Math.random() * Math.PI * 2;
       const distance = safe + Math.random() * 2 * PIXELS_PER_METER;
       let cx, cy;
       for (let i = 0; i < 12; i++) {
@@ -2361,8 +2640,8 @@
         y: Math.max(margin, Math.min(WORLD_H - margin, y))
       });
 
-      let anchorPos = null;
-      for (let attempt = 0; attempt < 20; attempt++) {
+      let anchorPos = st.perspective==='columbina' ? this.portalExit(this.escapeHeading(),detectRadius+140,1) : null;
+      for (let attempt = 0; st.perspective!=='columbina' && attempt < 20; attempt++) {
         const isMidrange = attempt < 12;
         const dist = (isMidrange ? (detectRadius + 125 + Math.random() * 115) : (detectRadius + 135 + Math.random() * 135));
         const ang = isMidrange ? (baseAng + (Math.random() - 0.5) * 2.1) : (Math.random() * Math.PI * 2);
@@ -2487,7 +2766,7 @@
 
       // 按难度分级召唤（简单 0、普通上限 2 普通月灵、三月重临上限 3 且最多 1 只努昂诺塔）
       const rule = SPIRIT_SUMMON_RULES[st.difficulty] || SPIRIT_SUMMON_RULES.easy;
-      if (rule.maxCount > 0) {
+      if (st.perspective!=='columbina' && rule.maxCount > 0) {
         if (c.stunTimer <= 0) {
           st.spiritSummonTimer = (st.spiritSummonTimer ?? rule.firstDelay) - dt;
         }
@@ -2803,6 +3082,7 @@
     handleGameOver() {
       this.mode = 'gameover'; this.sound.stopBGM(); this.sound.playSFX('gameover');
       const st = this.state, diffId = st.difficulty;
+      if (st.perspective==='columbina') return this.finishChase();
       const prev = this.records[diffId]?.bestTime || 0;
       const isNew = st.timeElapsed > prev;
       if (isNew) { this.records[diffId] = { bestTime: st.timeElapsed }; this.saveRecords(); }
@@ -2844,7 +3124,18 @@
         if (st.interferenceWaves[i].r >= st.interferenceWaves[i].maxR) st.interferenceWaves.splice(i, 1);
       }
       for (let i = st.beams.length - 1; i >= 0; i--) {
-        st.beams[i].life -= dt;
+        const beam=st.beams[i];
+        beam.life-=dt;
+        if (beam.aim && beam.life<=.32) {
+          beam.aim=false;
+          const c=st.columbina,dx=beam.toX-beam.fromX,dy=beam.toY-beam.fromY;
+          const x=c.x-beam.fromX,y=c.y-beam.fromY;
+          const t=Math.max(0,Math.min(1,(x*dx+y*dy)/Math.max(1,dx*dx+dy*dy)));
+          if (!c.dashTimer && Math.hypot(x-t*dx,y-t*dy)<c.radius+9) {
+            c.stunTimer=1.6;
+            this.spawnBurst(c.x,c.y,'#9ffaff',14,155);
+          }
+        }
         if (st.beams[i].life <= 0) st.beams.splice(i, 1);
       }
       for (let i = st.floatingTexts.length - 1; i >= 0; i--) {
@@ -2913,16 +3204,86 @@
       for (let i = 0; i < p.maxHp; i++) {
         const span = document.createElement('span');
         span.className = 'hp-gear' + (i >= p.hp ? ' lost' : '');
-        span.textContent = '⚙';
+        span.textContent = this.state.perspective==='columbina' ? '♥' : '⚙';
         this.dom.hudHp.appendChild(span);
       }
     }
 
-    updateHUD() {
-      const setText = (el, value) => {
-        if (el.textContent !== value) el.textContent = value;
-      };
-      const st = this.state, p = st.player, c = st.columbina;
+    setupPerspectiveHUD(chase) {
+      const d=this.dom,modal=d.screenGameOver;
+      this.lastShootMode=null;
+      d.hudSkillBox.querySelector('span').innerHTML=(chase ? '月曜邀约' : '极星辉域')+' <kbd>E</kbd>';
+      d.hudSkillBox.title=chase ? '召唤月灵与月反应' : '收集3个齿轮后按 E 释放【极星辉域】';
+      d.btnTouchSkill.setAttribute('aria-label',chase ? '月曜邀约' : '极星辉域');
+      d.btnTouchDash.setAttribute('aria-label',chase ? '月步轻掠' : '发条急旋');
+      d.hudScore.parentElement.firstChild.textContent=chase ? '剩余时间 ' : '得分 ';
+      d.hudGraze.parentElement.firstChild.textContent=chase ? '方向 ' : '极限闪避 ';
+      d.hudScore.hidden=chase;
+      d.hudSkillBox.classList.remove('active-domain');
+      d.btnTouchSkill.classList.remove('domain-active');
+      d.btnTouchDash.classList.remove('superconduct-mode');
+      if (chase) {
+        d.hudDashBox.classList.remove('superconduct-mode');
+        d.hudDashBar.classList.remove('superconduct-fill');
+        d.hudDashTitle.innerHTML='月步轻掠 <kbd>Space</kbd>';
+      }
+      modal.querySelector('.title-eyebrow').textContent=chase ? 'SILVERMOON HALL' : 'CAUGHT BY THE DAMSELETTE';
+      d.goSticker.alt=modal.querySelector('.modal-heading').textContent='被哥伦比娅追上了！';
+      modal.querySelectorAll('.stat-label')[1].firstChild.textContent=chase ? '追逐用时 ' : '存活时间 ';
+      modal.querySelectorAll('.stat-label')[2].textContent=chase ? '最快用时' : '总得分';
+      modal.querySelectorAll('.stat-label')[3].textContent=chase ? '成功触碰' : '极限闪避';
+      document.getElementById('whale-after').textContent=chase ? '一起玩咬咬霜鳍鲸' : '陪她玩咬咬霜鳍鲸';
+    }
+
+    finishChase() {
+      const st=this.state,d=this.dom,won=st.player.hp<=0;
+      const records=this.records.columbina ??= {};
+      const best=records[st.difficulty]?.bestTime;
+      const improved=won && (!best || st.timeElapsed<best);
+      if (improved) {
+        records[st.difficulty]={bestTime:st.timeElapsed};
+        this.saveRecords();
+      }
+      for (const item of [d.debuffBanner,d.warningToast,d.btnPause]) item.classList.add('hidden');
+      d.screenGameOver.classList.remove('hidden');
+      this.clearHudProximity();
+      this.syncMobileControlsVisibility();
+      d.screenGameOver.querySelector('.modal-heading').textContent=won ? '成功留住桑多涅！' : '桑多涅溜回工坊了';
+      d.goRank.textContent=won ? '银月茶会 · 如约而至' : '银月茶会 · 下次再约';
+      d.goQuote.textContent=won ? '「抓到桑多涅啦。这下可以留下来陪我喝茶了吧？」' :
+        '「工坊还有事。……茶点留好了，晚些再来吧。」';
+      d.goSticker.src=won ? AVATAR_ASSETS.goCaught : AVATAR_ASSETS.goPoke;
+      d.goSticker.alt=d.screenGameOver.querySelector('.modal-heading').textContent;
+      d.goDiff.textContent=st.cfg.name;
+      d.goTime.textContent=this.formatTime(st.timeElapsed);
+      d.goNewRecord.classList.toggle('hidden',!improved);
+      d.goScore.textContent=records[st.difficulty]?.bestTime ? this.formatTime(records[st.difficulty].bestTime) : '--:--.-';
+      d.goGraze.textContent=(st.player.maxHp-st.player.hp)+' 次';
+      this.updateHUD();
+    }
+
+    updateChaseHUD(setText) {
+      const d=this.dom,{player:p,columbina:c,timeElapsed}=this.state;
+      setText(d.hudTime,this.formatTime(Math.ceil((60-timeElapsed)*10-1e-8)/10));
+      const angle=Math.atan2(p.y-c.y,p.x-c.x);
+      setText(d.hudGraze,'→↘↓↙←↖↑↗'[(Math.round(angle*4/Math.PI)+8)%8]);
+      const cd=t=>t>0 ? Math.ceil(t*10)/10+'s' : '就绪';
+      setText(d.hudDashText,cd(c.dashCooldown));
+      d.hudDashBar.style.transform='scaleX('+(1-c.dashCooldown/2.4)+')';
+      setText(d.hudSkillText,cd(c.skillCooldown));
+      d.hudSkillBox.classList.toggle('ready',!c.skillCooldown);
+      const pips=d.hudGearPips.children;
+      for (let i=0;i<pips.length;i++) pips[i].classList.toggle('filled',1-c.skillCooldown/c.skillPeriod>=(i+1)/pips.length);
+      d.btnTouchDash.classList.toggle('cooling',!!c.dashCooldown);
+      d.btnTouchSkill.classList.toggle('skill-ready',!c.skillCooldown);
+      setText(d.touchDashIcon,'☽');
+      setText(d.touchSkillIcon,'✧');
+      setText(d.touchDashText,c.dashCooldown ? cd(c.dashCooldown) : '月步');
+      setText(d.touchSkillText,c.skillCooldown ? cd(c.skillCooldown) : '邀约');
+    }
+
+    updateEscapeHUD(setText) {
+      const st=this.state,p=st.player;
       setText(this.dom.hudTime, this.formatTime(st.timeElapsed));
       setText(this.dom.hudScore, String(st.score));
       setText(this.dom.hudGraze, String(st.grazeCount));
@@ -2983,19 +3344,31 @@
         }
       }
 
+    }
+
+    updateHUD() {
+      const setText = (el, value) => {
+        if (el.textContent !== value) el.textContent = value;
+      };
+      const st = this.state, p = st.player, c = st.columbina;
+      const chase=st.perspective==='columbina';
+      if (chase) this.updateChaseHUD(setText);
+      else this.updateEscapeHUD(setText);
+
       setText(this.dom.hudDistance, `${(Math.hypot(p.x - c.x, p.y - c.y) / PIXELS_PER_METER).toFixed(1)} m`);
       if (c.stunTimer > 0) setText(this.dom.hudPursuerState, `❄️ 眩晕中 (${c.stunTimer.toFixed(1)}s)`);
       else if (st.ambushPortal) setText(this.dom.hudPursuerState, '正在开启月距跃迁门！');
       else setText(this.dom.hudPursuerState, '浮空追猎中');
 
-      if (st.cfg.enableInterference) {
+      if (!chase && st.cfg.enableInterference) {
         const remain = Math.max(0, st.interferenceInterval - st.interferenceTimer);
         setText(this.dom.hudInterferenceTimer, `${remain.toFixed(1)}s`);
         this.dom.hudInterferenceBar.style.transform = `scaleX(${Math.min(1, st.interferenceTimer / st.interferenceInterval)})`;
         setText(this.dom.hudInterferenceLabel, remain <= 1.6 ? '⚠ 引力干涉即将爆发!' : '引力干涉蓄力中');
       }
       if (st.cfg.enablePortals) {
-        if (st.ambushPortal) setText(this.dom.hudPortalText, st.ambushPortal.locked ? '月之门已锁定，快变向！' : '月之门正在追踪！');
+        if (chase) setText(this.dom.hudPortalText,c.gateCooldown ? '双生门 · '+c.gateCooldown.toFixed(1)+'s' : '双生门 · 月步就绪');
+        else if (st.ambushPortal) setText(this.dom.hudPortalText, st.ambushPortal.locked ? '月之门已锁定，快变向！' : '月之门正在追踪！');
         else if (st.portalPair && st.portalPair.cooldown > 0) setText(this.dom.hudPortalText, `月距双生门：重塑中 (${st.portalPair.cooldown.toFixed(1)}s)`);
         else setText(this.dom.hudPortalText, '月距力传送门：活跃');
       }

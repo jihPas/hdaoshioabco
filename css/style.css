@@ -1351,8 +1351,10 @@ body:has(#screen-whale:not(.hidden)) :is(#top-controls,#hud-canvas,#version-wate
   #difficulty-grid .diff-card-top {justify-content:center}
   #difficulty-grid .diff-record {text-align:center;font-size:9px}
 }
-@media(max-width:365px) {
+@media(max-width:385px) {
   .garden-tools #garden-quality {position:absolute;top:34px;left:0}
+}
+@media(max-width:365px) {
   #screen-title .start-actions {justify-content:center}
 }
 @media(min-width:951px) and (max-width:1110px) {
@@ -1371,3 +1373,38 @@ body:has(#screen-whale:not(.hidden)) :is(#top-controls,#hud-canvas,#version-wate
   font-size:clamp(10px,1vw,13px);padding:7px 2px;justify-content:center}
 #wh-peek[hidden] {display:none!important}
 #wh-peek:disabled {opacity:.55}
+
+/* 枫丹茶点接接乐 */
+.garden-tools #catch-open {display:grid;place-items:center;padding:2px 6px}
+#catch-open img {width:clamp(23px,3.6vw,33px);height:auto}
+#arcade #catch-card {float:none;width:100%;text-align:left;border:1px solid #ffdc9a99;
+  border-radius:14px;background:#43649977;padding:10px 14px;font:inherit;font-size:13px;line-height:1.7;margin-bottom:6px}
+#arcade #catch-card:hover {background:#5476ad99}
+body:has(#screen-catch:not(.hidden)) :is(#top-controls,#hud-canvas,#version-watermark,.portrait-hint,.model-status-pill,#performance-stats) {display:none}
+#screen-catch {position:fixed;inset:0;z-index:150;touch-action:none;color:white;user-select:none;font-size:clamp(12px,1.45vw,18px)}
+#catch-canvas {display:block;width:100%;height:100%;touch-action:none}
+#screen-catch :is(header,footer) {position:absolute;left:3%;right:3%;display:flex;align-items:center;gap:1vw;justify-content:center}
+#screen-catch header {top:max(1.4vh,env(safe-area-inset-top))}
+#screen-catch footer {bottom:max(1vh,env(safe-area-inset-bottom))}
+#screen-catch button,#screen-catch b {color:#f7faff;background:#243862bd;border:1px solid #d6edff77;
+  padding:.55em 1em;border-radius:2em;font:inherit;font-weight:bold;white-space:nowrap;box-shadow:inset 0 2px 5px #ffffff22}
+#screen-catch button {cursor:pointer}
+#screen-catch button:hover {background:#45659b}
+#screen-catch #catch-clock,#screen-catch #catch-dash,#screen-catch #catch-again {background:#ffe6b2;color:#42375e;border-color:#fff6da}
+#catch-back {margin-right:auto}
+#catch-mute {margin-left:auto}
+#catch-dash {min-width:7em}
+#catch-help {font-size:.86em}
+#catch-overlay:not([hidden]) {position:absolute;inset:0;display:grid;place-items:center;background:#12183573;backdrop-filter:blur(5px)}
+#catch-overlay article {text-align:center;padding:clamp(14px,4vh,38px) 14px;width:min(94vw,460px);max-height:96vh;overflow:auto;
+  border:1px solid #ffe4b4;border-radius:26px;background:linear-gradient(145deg,#354e83,#2c264c);line-height:1.9;white-space:pre-line}
+#catch-overlay :is(h2,small) {color:#ffe6b2}
+#catch-overlay p {margin:.7em auto}
+#catch-overlay button {margin:4px}
+@media(max-width:720px),(max-height:490px) {
+  #screen-catch header {left:1%;right:1%}
+  #screen-catch button,#screen-catch b {padding:7px clamp(4px,1.6vw,12px)}
+  #catch-help {font-size:0}
+  #catch-help::after {content:"拖动托盘　·　心愿双倍";font-size:12px}
+  .garden-tools #catch-open {padding:2px 3px}
+}

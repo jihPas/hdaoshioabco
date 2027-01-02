@@ -6,9 +6,9 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <title>白鸽子和发条猫 v6.0 · 银月之庭</title>
-  <link rel="icon" type="image/png" href="assets/sandrone_avatar.png?v=6.0" />
-  <link rel="stylesheet" href="css/style.css?v=6.0" />
+  <title>白鸽子和发条猫 v6.1 · 银月之庭</title>
+  <link rel="icon" type="image/png" href="assets/sandrone_avatar.png?v=6.1" />
+  <link rel="stylesheet" href="css/style.css?v=6.1" />
 </head>
 <body>
   <div id="app">
@@ -89,7 +89,7 @@
     <div id="hud" class="hidden">
       <div class="hud-panel hud-left">
         <div class="char-header">
-          <img class="hud-avatar player-avatar" src="assets/sandrone_avatar.png?v=6.0" alt="桑多涅" />
+          <img class="hud-avatar player-avatar" src="assets/sandrone_avatar.png?v=6.1" alt="桑多涅" />
           <div>
             <div class="char-name">桑多涅 <span class="elem-pill elem-cryo">3D PMX</span></div>
             <div class="char-sub">奇械发条耐久</div>
@@ -144,7 +144,7 @@
             <div class="char-name columbina-text"><span class="elem-pill elem-hydro">睁眼 PMX</span> 哥伦比娅</div>
             <div id="hud-pursuer-state" class="char-sub">浮空追猎中</div>
           </div>
-          <img class="hud-avatar columbina-avatar" src="assets/columbina_avatar.png?v=6.0" alt="哥伦比娅" />
+          <img class="hud-avatar columbina-avatar" src="assets/columbina_avatar.png?v=6.1" alt="哥伦比娅" />
         </div>
         <div class="distance-row">
           <span>追击距离</span>
@@ -184,6 +184,23 @@
         <button id="garden-far" aria-label="拉远">−</button>
       </div>
     </div>
+    <section id="screen-catch" class="hidden" aria-label="枫丹茶点接接乐">
+      <canvas id="catch-canvas"></canvas>
+      <header>
+        <button id="catch-back" aria-label="返回庭院">‹ 庭院</button>
+        <b id="catch-score"></b><b id="catch-clock"></b><b id="catch-chain"></b>
+        <button id="catch-mute"></button><button id="catch-pause" aria-label="暂停">Ⅱ</button>
+      </header>
+      <footer><span id="catch-help">A / D 或 ← → 移动　·　拖动跟随　·　空格冲刺　·　P 暂停　·　R 重开</span>
+        <button id="catch-dash">发条冲刺</button></footer>
+      <div id="catch-overlay" hidden>
+        <article role="dialog" aria-labelledby="catch-heading">
+          <small>✦　枫丹茶点接接乐　✦</small>
+          <h2 id="catch-heading"></h2><div id="catch-result"></div>
+          <p id="catch-line"></p><button id="catch-again"></button><button id="catch-home">返回庭院</button>
+        </article>
+      </div>
+    </section>
     <section id="screen-whale" class="hidden" aria-label="祈月之夜 · 咬咬霜鳍鲸">
       <nav class="wh-controls">
         <button id="wh-home" title="返回银月之庭">退出 <kbd>Esc</kbd></button>
@@ -213,7 +230,7 @@
       </aside>
       <aside id="wh-serving" aria-live="polite" hidden>
         <div class="wh-portrait">
-          <img src="assets/card_bread.png?v=6.0" alt="">
+          <img src="assets/card_bread.png?v=6.1" alt="">
           <img class="wh-dish" alt="">
         </div>
         <div class="wh-effect"><b></b><span></span></div>
@@ -225,6 +242,7 @@
       <nav class="garden-tools">
         <button hidden id="birthday" aria-label="预览生贺茶会" title="生贺茶会" aria-pressed="false">🎂</button>
         <button id="arcade-open" aria-haspopup="dialog">更多游乐</button>
+        <button id="catch-open" title="枫丹茶点接接乐" aria-label="枫丹茶点接接乐"><img src="assets/dish_cake.png?v=6.1" alt=""></button>
         <button id="whale-open" title="咬咬霜鳍鲸" aria-label="咬咬霜鳍鲸">
           <svg viewBox="0 0 40 30" width="34" height="25" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
             <path d="M3 15Q4 9 11 7L10 3Q14 3 16 6L21 6L25 2L25 8Q29 10 30 16Q34 16 37 12Q39 17 35 20Q37 23 36 26Q32 26 29 22Q17 30 5 22L15 20L12 16L9 18L7 15Z"/>
@@ -238,7 +256,7 @@
         </select>
       </nav>
       <header class="title-hero">
-        <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v6.0 银月之庭</span></div>
+        <div class="title-eyebrow">SILVERMOON HALL 3D · <span class="ver-pill">v6.1 银月之庭</span></div>
         <h1 class="game-title">白鸽子和发条猫</h1>
         <div class="title-ornament" aria-hidden="true">
           <span class="orn-line left"></span>
@@ -250,9 +268,9 @@
       <div class="title-dock">
         <div class="dock-head">
           <div class="perspective" role="group" aria-label="游乐视角">
-            <button data-side="sandrone" aria-pressed="true" title="桑多涅"><img src="assets/sandrone_avatar.png?v=6.0" alt="桑多涅"></button>
+            <button data-side="sandrone" aria-pressed="true" title="桑多涅"><img src="assets/sandrone_avatar.png?v=6.1" alt="桑多涅"></button>
             <button id="view-switch" role="switch" aria-label="哥伦比娅视角" aria-checked="false"></button>
-            <button data-side="columbina" aria-pressed="false" title="哥伦比娅"><img src="assets/columbina_avatar.png?v=6.0" alt="哥伦比娅"></button>
+            <button data-side="columbina" aria-pressed="false" title="哥伦比娅"><img src="assets/columbina_avatar.png?v=6.1" alt="哥伦比娅"></button>
           </div>
         </div>
 
@@ -450,7 +468,7 @@
     <div id="screen-gameover" class="overlay-screen hidden">
       <div class="modal-card gameover-card">
         <div class="gameover-avatars">
-          <img id="go-sticker" class="go-sticker" src="assets/gameover_caught.png?v=6.0" alt="被哥伦比娅追上了" />
+          <img id="go-sticker" class="go-sticker" src="assets/gameover_caught.png?v=6.1" alt="被哥伦比娅追上了" />
         </div>
         <div class="title-eyebrow">CAUGHT BY THE DAMSELETTE</div>
         <h2 class="modal-heading">被哥伦比娅追上了！</h2>
@@ -486,11 +504,11 @@
   <output id="garden-line" aria-live="polite" hidden></output>
   <dialog id="arcade" aria-labelledby="arcade-heading">
     <form method="dialog"><button aria-label="关闭">×</button></form>
-    <small>银月之庭　✦　游乐预告</small>
+    <small>银月之庭　✦　游乐手册</small>
     <h2 id="arcade-heading">更多游乐</h2>
     <div id="arcade-list"></div>
   </dialog>
-  <div id="version-watermark" class="version-watermark" aria-hidden="true">v6.0</div>
+  <div id="version-watermark" class="version-watermark" aria-hidden="true">v6.1</div>
 
   <!-- 离线 Three.js r147 + MMDLoader + MMDToonShader + OutlineEffect -->
   <script src="js/vendor/three.min.js"></script>
@@ -499,11 +517,12 @@
   <script src="js/vendor/MMDLoader.js"></script>
   <script src="js/vendor/OutlineEffect.js"></script>
   <!-- 游戏核心脚本 -->
-  <script src="js/audio.js?v=6.0"></script>
-  <script src="js/garden.js?v=6.0"></script>
-  <script src="js/tea.js?v=6.0"></script>
-  <script src="js/renderer3d.js?v=6.0"></script>
-  <script src="js/whale.js?v=6.0"></script>
-  <script src="js/game.js?v=6.0"></script>
+  <script src="js/audio.js?v=6.1"></script>
+  <script src="js/garden.js?v=6.1"></script>
+  <script src="js/tea.js?v=6.1"></script>
+  <script src="js/renderer3d.js?v=6.1"></script>
+  <script src="js/whale.js?v=6.1"></script>
+  <script src="js/catch.js?v=6.1"></script>
+  <script src="js/game.js?v=6.1"></script>
 </body>
 </html>

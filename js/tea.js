@@ -433,7 +433,7 @@ window.createGardenTea = function (THREE) {
     if (!day) return;
     if (!portraits.has(day)) {
       const name=day===13 ? 'sandrone' : 'columbina';
-      const map=new THREE.TextureLoader().load('assets/bday_'+name+'.png?v=6.0');
+      const map=new THREE.TextureLoader().load('assets/bday_'+name+'.png?v=6.1');
       map.encoding=THREE.sRGBEncoding;
       portraits.set(day,map);
     }

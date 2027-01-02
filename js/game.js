@@ -1,5 +1,5 @@
 /**
- * 《白鸽子和发条猫 v6.0》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
+ * 《白鸽子和发条猫 v6.1》双官方 3D PMX 模型核心逻辑（银月幻境重塑版）
  * 聚焦于桑多涅（玩家）vs 哥伦比娅（追击者 · 睁眼模型）在银月之庭 3D 俯视角幻境中的追逐体验。
  * 保留核心机制：3 难度、Space 冲刺、3 齿轮 [E] 极星辉域（域内解算射击眩晕 2s）、
  * 三月重临传送门与月雷、月见草露、月笼谐奏。
@@ -42,7 +42,7 @@
       modelKey: 'sandrone',
       name: '桑多涅',
       title: '「木偶」· 奇械师',
-      avatar: 'assets/sandrone_avatar.png?v=6.0',
+      avatar: 'assets/sandrone_avatar.png?v=6.1',
       enabled: true,
       speedMult: 1.0,
       dashCooldown: 2.2,
@@ -174,14 +174,14 @@
   };
 
   const AVATAR_ASSETS = {
-    sandroneNormal: 'assets/sandrone_avatar.png?v=6.0',
-    sandroneIdea: 'assets/sandrone_idea.png?v=6.0',
-    sandroneAngry: 'assets/sandrone_angry.png?v=6.0',
-    colNormal: 'assets/columbina_avatar.png?v=6.0',
-    colSing: 'assets/columbina_sing.png?v=6.0',
-    colBonk: 'assets/columbina_bonk.png?v=6.0',
-    goCaught: 'assets/gameover_caught.png?v=6.0',
-    goPoke: 'assets/gameover_poke.png?v=6.0'
+    sandroneNormal: 'assets/sandrone_avatar.png?v=6.1',
+    sandroneIdea: 'assets/sandrone_idea.png?v=6.1',
+    sandroneAngry: 'assets/sandrone_angry.png?v=6.1',
+    colNormal: 'assets/columbina_avatar.png?v=6.1',
+    colSing: 'assets/columbina_sing.png?v=6.1',
+    colBonk: 'assets/columbina_bonk.png?v=6.1',
+    goCaught: 'assets/gameover_caught.png?v=6.1',
+    goPoke: 'assets/gameover_poke.png?v=6.1'
   };
 
   function savePosition(actor) {
@@ -258,6 +258,17 @@
       this.initPreviewState();
       this.bindEvents();
       this.whale = new window.FrostfinWhale(this);
+      this.teaCatch = new window.TeaCatch(this);
+      document.getElementById('catch-open').onclick=()=>{
+        this.returnToTitle();
+        this.mode='catch';
+        this.keys.clear();
+        this.pointer.active=false;
+        this.dom.screenTitle.classList.add('hidden');
+        this.sound.unlock();
+        this.teaCatch.enter();
+        this.resetClock();
+      };
       for (const id of ['whale-open', 'whale-after']) {
         document.getElementById(id).onclick = () => {
           this.returnToTitle();
@@ -492,6 +503,7 @@
         this.keys.clear();
         this.pointer.active = false;
         this.resetJoystick();
+        if (this.mode==='catch') this.teaCatch.pause();
         if (this.mode === 'playing') this.togglePause();
       };
       window.addEventListener('blur', pauseOnLeave);
@@ -917,15 +929,17 @@
       const games=[
         ['银月托球对决','桑多涅蓄力快扣，召来小板凳救球。','哥伦比娅悬浮拦网，用月之门改变球路。'],
         ['祈月八音盒 · 双人合奏','桑多涅校准发条，跟着哼唱合拍。','哥伦比娅轻哼旋律，与八音盒合奏。'],
-        ['月门猜猜看 · 银月捉迷藏','桑多涅从月灵的掩护中找出哥伦比娅。','哥伦比娅穿梭月门，和月灵一起藏好。'],
-        ['枫丹茶点接接乐','桑多涅接住点心，避开扳手和怪味苦茶。','哥伦比娅点单，和桑多涅搭配午茶。']
+        ['月门猜猜看 · 银月捉迷藏','桑多涅从月灵的掩护中找出哥伦比娅。','哥伦比娅穿梭月门，和月灵一起藏好。']
       ];
       el('arcade-open').onclick=()=>{
         const col=this.perspective==='columbina';
-        el('arcade-heading').textContent=(col ? '哥伦比娅' : '桑多涅')+' · 规划中';
-        el('arcade-list').replaceChildren(...games.map(game=>{
+        const card=document.createElement('button');
+        card.id='catch-card';
+        card.innerHTML='<strong>枫丹茶点接接乐　›</strong>桑多涅接点心，哥伦比娅点单。<br>最高分　'+this.teaCatch.stats.bestScore;
+        card.onclick=()=>{ el('arcade').close(); el('catch-open').click(); };
+        el('arcade-list').replaceChildren(card,...games.map(game=>{
           const row=document.createElement('section'), name=document.createElement('strong');
-          name.textContent=game[0];
+          name.textContent=game[0]+' · 规划中';
           row.append(name,game[col ? 2 : 1]);
           return row;
         }));
@@ -1092,6 +1106,10 @@
           this.birthdayCode='';
           this.previewBirthday();
         }
+      }
+      if (this.mode==='catch' && e.code!=='KeyM') {
+        this.teaCatch.key(e);
+        return;
       }
       if (this.mode === 'whale' && e.code !== 'KeyM') {
         if (e.code === 'Tab') e.preventDefault();
@@ -1334,6 +1352,7 @@
 
     startGame(diffId) {
       this.gardenLine('');
+      if (this.mode==='catch') this.teaCatch.leave();
       if (this.mode === 'whale') this.whale.leave();
       this.selectDifficulty(diffId);
       const cfg = DIFFICULTIES[diffId];
@@ -1451,6 +1470,7 @@
 
     returnToTitle() {
       this.gardenLine('');
+      if (this.mode==='catch') this.teaCatch.leave();
       if (this.mode === 'whale') this.whale.leave();
       this.mode = 'title';
       this.sound.stopBGM();
@@ -1502,6 +1522,7 @@
       this.lastFrameTime = now;
       const step = 1/60;
       const dt = Math.min(0.1, elapsed / 1000);
+      if (this.mode==='catch') return this.teaCatch.update(dt);
       if (this.mode === 'whale') {
         this.whale.update(dt);
         this.renderer.render(this.whale, 'whale', dt);

@@ -1,5 +1,5 @@
 /**
- * 《白鸽子和发条猫 v6.0》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
+ * 《白鸽子和发条猫 v6.1》3D 俯视角渲染器（银月幻境重塑版 · 双官方 PMX 建模）
  * - 桑多涅：models/sandrone/桑多涅.pmx（奔跑型程序化骨骼动画）
  * - 预留道具：models/sandrone/凳子.pmx（环形小板凳，供后续奖励时间快速移动道具使用）
  * - 哥伦比娅：models/columbina/少女.pmx（睁眼模型 · 空灵悬浮追猎型程序化骨骼动画）
@@ -24,7 +24,7 @@
       targetHeight: 3.35,
       yOffset: 0.0,
       mode: 'run',
-      fallbackImg: 'assets/sandrone_standee.png?v=6.0',
+      fallbackImg: 'assets/sandrone_standee.png?v=6.1',
       ringColor: 0x7dd3fc,
       emissiveTint: 0x1e2436,
       emissiveIntensity: 0.22
@@ -35,7 +35,7 @@
       targetHeight: 3.45,
       yOffset: 0.62,
       mode: 'float',
-      fallbackImg: 'assets/columbina_avatar.png?v=6.0',
+      fallbackImg: 'assets/columbina_avatar.png?v=6.1',
       ringColor: 0xf06595,
       emissiveTint: 0x26162c,
       emissiveIntensity: 0.24
@@ -2356,6 +2356,95 @@
       this.setBoneEuler(actor, side + part, rx, ry, rz, alpha);
     }
 
+    // 坐姿按裙片的放射方向铺开，长裙越过坐垫后分段回落。
+    poseSeatedSkirt(actor, mode) {
+      const sand=actor===this.actors.sandrone;
+      const tea=mode==='tea';
+      const fold=(prefix,j,row,angle,lift)=>{
+        this.setBoneEuler(actor,prefix+row+'_'+j,-Math.cos(angle)*lift,0,Math.sin(angle)*lift);
+      };
+      const count=sand ? 15 : 13;
+      for (let j=0;j<count;j++) {
+        const angle=2*Math.PI*j/count;
+        const front=mode==='rest'
+          ? 1-THREE.MathUtils.smoothstep(Math.min(j,count-j),1,5)
+          : THREE.MathUtils.smoothstep(Math.cos(angle),.03,.89);
+        const lap=tea ? (sand ? 1.03 : 1.38) : mode==='rest' ? 1.22 : 0;
+        const spread=tea ? (sand ? .27 : .18)*(1-front) : 0;
+        this.setBoneEuler(actor,'Q_0_'+j,
+          -lap*front-Math.cos(angle)*spread,0,
+          Math.sin(angle)*spread);
+        const rear=sand ? Math.max(0,-Math.cos(angle)) : 0;
+        fold('Q_',j,sand ? 3 : 5,angle,tea ? .34*(1-front)+.17*rear : 0);
+        fold('Q_',j,sand ? 6 : 8,angle,tea ? -.24 : 0);
+      }
+      if (sand) {
+        // 坐下时将前侧褶裙分段放长，两边衔接后裙。离座时恢复原始骨长。
+        const lengths=[.06,.12,.23,.245,.21,.14,.06];
+        const step=new THREE.Vector3();
+        const inverse=new THREE.Quaternion();
+        const scale=actor.pmxMesh.getWorldScale(step).y;
+        for (let j=0;j<count;j++) {
+          const length=lengths[Math.min(j,count-j)];
+          if (!length) continue;
+          for (let row=3;row<=8;row++) {
+            const entry=actor.bones['Q_'+row+'_'+j];
+            if (!entry) continue;
+            const {bone,basePos}=entry;
+            bone.position.copy(basePos);
+            if (!tea) continue;
+            // 每段的局部坐标轴随褶裙弯曲，将竖直位移转回父骨骼空间。
+            bone.parent.getWorldQuaternion(inverse).invert();
+            step.set(0,-length/(6*scale),0).applyQuaternion(inverse);
+            bone.position.add(step);
+          }
+        }
+      }
+      for (const side of ['左','右']) {
+        const sign=side==='左' ? 1 : -1;
+        if (sand) {
+          this.setBoneEuler(actor,side+'HemBAll_2',0,0,tea ? sign*.44 : 0);
+        } else {
+          // 内衬与两侧垂片有独立的蒙皮链。
+          for (let j=0;j<7;j++) {
+            const angle=sign*Math.PI*(1-j/6);
+            fold(side+'x_',j,6,angle,tea ? .45+.82*Math.cos(angle)**2-.17*Math.cos(angle) : 0);
+            fold(side+'x_',j,8,angle,tea ? .22+.16*Math.cos(angle)**2 : 0);
+          }
+          for (let j=0;j<3;j++) {
+            const angle=sign*(1.28-.42*j);
+            fold(side+'pj_',j,5,angle,tea ? .52+.14*j : 0);
+            fold(side+'pj_',j,7,angle,tea ? .53 : 0);
+            fold(side+'pj_',j,9,angle,tea ? -.68 : 0);
+          }
+        }
+      }
+      if (!sand) {
+        for (let j=0;j<7;j++) {
+          const angle=Math.PI+(3-j)*.33;
+          fold('pf_',j,4,angle,tea ? .48 : 0);
+          fold('pf_',j,6,angle,tea ? -.7 : 0);
+        }
+        return;
+      }
+      for (let j=0;j<12;j++) {
+        const angle=Math.PI+(5-j)*.29;
+        fold('後Q_',j,0,angle,tea ? .29 : 0);
+        fold('後Q_',j,2,angle,tea ? .52 : 0);
+        fold('後Q_',j,5,angle,tea ? -.36 : 0);
+        fold('後Q_',j,6,angle,tea ? -.59 : 0);
+      }
+      for (const side of ['左','右']) {
+        for (let j=0;j<3;j++) {
+          const angle=Math.PI+(side==='左' ? -.39 : .39);
+          fold(side+'Qd_',j,0,angle,tea ? .53 : 0);
+          fold(side+'Qd_',j,3,angle,tea ? .3 : 0);
+          fold(side+'Qd_',j,6,angle,tea ? -.49 : 0);
+          fold(side+'Qd_',j,8,angle,tea ? -.66 : 0);
+        }
+      }
+    }
+
     /**
      * 程序化 MMD 骨骼动画（基于真实 dt 的 slerp/lerp 平滑过渡，消除状态切换抽搐）
      * - 左腕 rotation.z < 0 放下左臂；右腕 rotation.z > 0 放下右臂
@@ -2384,14 +2473,10 @@
       if (actor.wasSeated && !seated) {
         for (const side of ['左','右']) this.setBoneEuler(actor,side+'手首',0,0,0);
       }
-      if (actor===this.actors.columbina && (seated || actor.wasSeated)) {
-        // Q 的第一圈从腰部向下蒙皮。前襟随大腿向前铺开，两侧逐步过渡到垂直。
-        const fold=mode==='tea' ? -1.38 : -1.22;
-        for (let j=0;j<13;j++) {
-          const edge=Math.min(j,13-j);
-          const lift=seated ? fold*(1-THREE.MathUtils.smoothstep(edge,1,5)) : 0;
-          this.setBoneEuler(actor,'Q_0_'+j,lift,0,0);
-        }
+      const skirtPose=seated ? mode : null;
+      if (skirtPose!==(actor.skirtPose ?? null)) {
+        this.poseSeatedSkirt(actor,skirtPose);
+        actor.skirtPose=skirtPose;
       }
       actor.wasSeated=seated;
       if (mode==='tea') {
@@ -4197,13 +4282,14 @@
         const {root,table,stool,second} = this.tea;
         root.position.set(teaX,0,teaZ);
         table.position.y = Math.sin(this.time*1.5)*.025;
-        stool.position.set(seatX,.16+hover,0);
+        // 两套模型的臀腿高度不同。让软垫略微包住大腿，人物和座椅同步浮动。
+        stool.position.set(seatX,.215+hover,0);
         second.visible = party;
         this.tea.plates.visible = party;
         this.tea.service.visible = !party;
         this.tea.showBirthday(this.birthday);
         this.tea.whale.rotation.z=.06*Math.sin(this.time*2);
-        second.position.set(-seatX,.2-hover,0);
+        second.position.set(-seatX,.325-hover,0);
       }
 
       // 更新玩家：桑多涅

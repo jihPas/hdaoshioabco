@@ -1,9 +1,9 @@
-/** 祈月之夜 · 咬咬霜鳍鲸 v6.0 */
+/** 祈月之夜 · 咬咬霜鳍鲸 v6.1 */
 (() => {
   'use strict';
   const T = window.THREE;
   const KEY = 'oc_frostfin_whale_stats_v1';
-  const art = name => 'assets/' + name + '.png?v=6.0';
+  const art = name => 'assets/' + name + '.png?v=6.1';
   // 同一效果由双方各自的料理触发。
   const cards = {
     force: ['晶螺糕', '投喂 · 指定她踩一颗牙', 'conch'],

@@ -400,6 +400,14 @@
       tick();
     }
 
+    teaEffect(event) {
+      const [start,end,duration]={
+        sweet:[740,1080,.11], wish:[900,2100,.23], stumble:[285,65,.24],
+        rush:[440,1750,.4], finish:[1200,600,.55]
+      }[event];
+      this.playTone(start,duration,{type:'triangle',endFreq:end,volume:.23});
+    }
+
     stopBGM() {
       this.isPlayingBGM = false;
       if (this.bgmTimer) {
